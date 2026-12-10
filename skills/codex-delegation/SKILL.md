@@ -166,8 +166,11 @@ it" are deliberately different permissions.
 Every tool returns a job id immediately, so fan-out is just launching several:
 
 1. Launch each `codex_delegate` — collect the job ids.
-2. Poll each with `codex_status(job_id, wait=True)`, or check them as a group
-   with a bare `codex_status()`.
+2. Call `codex_status(job_id, wait=True)` once per job, right after launching.
+   In Claude Code each call moves to the background after two minutes and
+   notifies you when its job finishes, so keep working and don't build your
+   own monitor (no sleep loops, no `Monitor` on the state dir). If one returns
+   still running, call it again. A bare `codex_status()` checks them as a group.
 3. Collect each with `codex_result` and verify each independently.
 
 Give the user the job ids as you go. A 20-minute `ultra` run with no visible id

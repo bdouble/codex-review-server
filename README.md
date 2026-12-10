@@ -39,7 +39,7 @@ shelling out to `codex exec`:
 |------|---------------|
 | `codex_delegate` | Delegate any task. Returns a job id. Read-only unless `write=True`. |
 | `codex_follow_up` | Continue a job in its original thread, with all its context intact. |
-| `codex_status` | Progress and phase. Omit the id to list every job. `wait=True` blocks. |
+| `codex_status` | Progress and phase. Omit the id to list every job. `wait=True` blocks until the job ends (up to 25 min), which Claude Code turns into a completion notification. |
 | `codex_result` | Full output plus the verification report. |
 | `codex_cancel` | Stop a job and its Codex process — no orphans burning quota. |
 | `codex_models` | Live model catalog for your account, with valid efforts. |
@@ -365,6 +365,17 @@ codex_result("delegate-abc123")
 `verifying` — so a long run is legible rather than a black box. `codex_cancel`
 stops a job and its Codex process. Omit the id from `codex_status` to list
 every job.
+
+**Getting told when a job finishes.** MCP has no completion push that Claude
+Code and the Python SDK both support yet, so the server relies on Claude Code's
+own behavior: a tool call that runs past two minutes moves to the background,
+and the agent is notified when it returns. Call `codex_status(job_id,
+wait=True)` right after launching and keep working. The wait returns when the
+job ends, or after 25 minutes (`timeout_seconds`, kept under the 30-minute limit
+Claude Code puts on a silent stdio call), in which case call it again. Waits
+are async, so other codex tools stay usable meanwhile, and several jobs can each
+have one. A backgrounded wait does not survive exiting the session; the job
+does, and `codex_status` picks it up again.
 
 ### Running jobs in parallel
 

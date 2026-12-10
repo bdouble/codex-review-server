@@ -4,6 +4,8 @@ The worker spawn is stubbed throughout — these cover validation, job wiring,
 and response shape, not real Codex runs.
 """
 
+import asyncio
+import inspect
 import json
 import os
 import subprocess
@@ -79,7 +81,10 @@ def plain_dir(tmp_path):
 
 
 def _call(fn, **kwargs):
-    return json.loads(fn(**kwargs))
+    out = fn(**kwargs)
+    if inspect.iscoroutine(out):
+        out = asyncio.run(out)
+    return json.loads(out)
 
 
 class TestDelegateValidation:
@@ -300,6 +305,32 @@ class TestStatus:
         started = _call(codex_delegate, task="do x", project_dir=project)
         result = _call(codex_status, job_id=started["job_id"][:14])
         assert result["job_id"] == started["job_id"]
+
+    def test_wait_leaves_server_free_for_other_calls(self, project):
+        # Claude Code backgrounds a long wait=True call and keeps working, so
+        # the agent's next codex tool call must not queue behind the wait.
+        started = _call(codex_delegate, task="do x", project_dir=project)
+        job_id = started["job_id"]
+
+        async def scenario():
+            waiter = asyncio.create_task(server_module.server.call_tool(
+                "codex_status",
+                {"job_id": job_id, "wait": True, "timeout_seconds": 3},
+            ))
+            await asyncio.sleep(0.2)
+            await server_module.server.call_tool("codex_status", {})
+            listed_while_waiting = not waiter.done()
+            jobs.update_job(job_id, status="completed", worker_pid=None)
+            await waiter
+            return listed_while_waiting
+
+        assert asyncio.run(scenario())
+
+    def test_wait_expiry_says_to_wait_again(self, project, monkeypatch):
+        started = _call(codex_delegate, task="do x", project_dir=project)
+        result = _call(codex_status, job_id=started["job_id"], wait=True,
+                       timeout_seconds=1)
+        assert f"codex_status('{started['job_id']}', wait=True)" in result["note"]
 
 
 class TestResult:

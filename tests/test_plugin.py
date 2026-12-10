@@ -31,7 +31,7 @@ def _frontmatter(path: Path) -> dict:
 def _tool_names() -> set[str]:
     """Tool names as registered in server.py."""
     source = (ROOT / "server.py").read_text()
-    return set(re.findall(r"@server\.tool\(\)\ndef (\w+)", source))
+    return set(re.findall(r"@server\.tool\(\)\n(?:async )?def (\w+)", source))
 
 
 def _plugin_manifest() -> dict:

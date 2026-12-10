@@ -17,7 +17,8 @@ $ARGUMENTS
   model, elapsed.
 - **A job id (full or unique prefix)** → `codex_status(job_id)`.
 - **`--wait`** → `codex_status(job_id, wait=True)`, which blocks until the job
-  reaches a terminal state.
+  reaches a terminal state, or 25 minutes pass. Claude Code moves it to the
+  background after two minutes and notifies you when it returns.
 
 `phase` narrates what Codex is doing right now: `starting`, `thinking`,
 `investigating`, `researching`, `editing`, `verifying`, `done`.

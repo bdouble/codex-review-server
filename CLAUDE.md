@@ -12,7 +12,8 @@ a diff blob), using ChatGPT subscription auth — no API keys.
 Cross-model code review is still here; it's now one job type among many.
 
 Every task is a background job: tools return a `job_id` immediately, and the
-caller polls. Nine tools: `codex_delegate`, `codex_follow_up`, `codex_status`,
+caller waits with `codex_status(wait=True)`, which Claude Code backgrounds and
+turns into a completion notification. Nine tools: `codex_delegate`, `codex_follow_up`, `codex_status`,
 `codex_result`, `codex_cancel`, `codex_models`, `codex_review`,
 `codex_review_and_fix`, `codex_fix`.
 
@@ -73,6 +74,10 @@ claude mcp add --scope user codex-delegate -- $(pwd)/.venv/bin/python3 $(pwd)/se
   tidiness: an unreaped zombie child still answers `kill(pid, 0)`, so a crashed
   worker would pin its job at `running` forever. Reparenting makes PID liveness
   truthful for `jobs.reconcile()`, which settles dead-worker jobs at read time.
+- **`codex_status` is the only `async` tool**, and its wait must stay
+  non-blocking. FastMCP runs sync tools on the event loop, so a sync wait
+  stalls every other call in the session — exactly when Claude Code has
+  backgrounded the wait and the agent has moved on to other codex calls.
 - **Codex leads its own process group**, and everything that stops it signals
   that group rather than the bare pid. This is what makes `CODEX_TIMEOUT`
   mean anything: codex spawns MCP servers and shells, they inherit its stdout

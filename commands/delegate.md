@@ -41,8 +41,10 @@ If the request is genuinely ambiguous, resolve it with the user *first*.
 Prefer `verify_command` whenever the repo has a test or lint command — it is
 the difference between Codex reporting success and success being observed.
 
-**4. Monitor.** Report the job id to the user immediately. Then poll with
-`codex_status(job_id, wait=True)`.
+**4. Monitor.** Report the job id to the user immediately. Then call
+`codex_status(job_id, wait=True)`. Claude Code moves it to the background after
+two minutes and notifies you when the job finishes, so carry on with other work
+and set up no other monitoring. If it returns still running, call it again.
 
 **5. Validate before you believe it.** Call `codex_result` and read the
 `verification` block *before* the prose. Specifically:
