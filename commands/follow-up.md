@@ -34,7 +34,7 @@ A follow-up that fixes something needs `--write`; the original job's write
 setting does not carry over, because "investigate" and "now fix it" are
 different permissions.
 
-**3. Poll, then validate** exactly as in `/codex:result` — read `verification`
+**3. Wait with `codex_status(job_id, wait=True)`, then validate** exactly as in `/codex:result` — read `verification`
 before the prose, and reconcile claims against `git diff`.
 
 ## If it isn't resumable

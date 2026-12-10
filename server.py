@@ -6,14 +6,17 @@ subagents. Codex runs as a full agent inside the target repository with
 complete file access — the same as running it manually.
 
 Every task is a background job. Tools that start work return a job_id
-immediately; poll with codex_status (or codex_status(wait=True)) and collect
-with codex_result. This keeps a 20-minute `ultra` run from blocking the
+immediately; wait with codex_status(wait=True) and collect with codex_result.
+Claude Code moves an MCP call that runs past two minutes into the background
+and notifies the agent when it returns, so a waiting codex_status doubles as
+a completion notification. It is async so it never blocks other calls. This keeps a 20-minute `ultra` run from blocking the
 client, and lets several Codex tasks run in parallel.
 
 Install:
     claude mcp add --scope user codex-review-server -- python3 /path/to/server.py
 """
 
+import asyncio
 import json
 import os
 import subprocess
@@ -293,9 +296,11 @@ def _launch(kind: str, project_dir: str, model: str, effort: str, write: bool,
         "sandbox": request["sandbox"],
         "project_dir": project_dir,
         "next_step": (
-            f"Poll codex_status('{record['id']}') for progress, or "
-            f"codex_status('{record['id']}', wait=True) to block until it "
-            f"finishes. Collect the result with codex_result('{record['id']}')."
+            f"Call codex_status('{record['id']}', wait=True) now. In Claude "
+            f"Code it moves to the background after two minutes and notifies "
+            f"you when the job finishes, so keep working meanwhile and don't "
+            f"set up other monitoring. If it returns still running, call it "
+            f"again. Collect the result with codex_result('{record['id']}')."
         ),
     }
     if wanted_program != program:
@@ -351,7 +356,8 @@ def codex_delegate(
 
     Codex runs as a full agent in project_dir with complete repository access.
     Use this the way you would use a subagent: give it a self-contained task,
-    then poll for the result. Returns immediately with a job_id.
+    then wait for it with codex_status(job_id, wait=True). Returns
+    immediately with a job_id.
 
     Runs read-only unless write=True, so it cannot touch your files by default.
 
@@ -379,7 +385,8 @@ def codex_delegate(
         timeout: Seconds. Defaults to CODEX_TIMEOUT.
 
     Returns:
-        JSON with job_id. Poll codex_status, collect with codex_result.
+        JSON with job_id. Wait with codex_status(job_id, wait=True),
+        collect with codex_result.
     """
     if not task or not task.strip():
         return _error("invalid_request", "task is required.")
@@ -485,21 +492,39 @@ def codex_follow_up(
 # ---------------------------------------------------------------------------
 
 
+# Under the 30 minutes after which Claude Code abandons a stdio call that has
+# sent nothing back. Also the cap: a longer wait would be dropped, and the agent
+# would get no completion notification at all.
+_MAX_WAIT_SECONDS = 1500
+_POLL_SECONDS = 2
+
+
 @server.tool()
-def codex_status(job_id: str = "", wait: bool = False, timeout_seconds: int = 600) -> str:
+async def codex_status(
+    job_id: str = "", wait: bool = False, timeout_seconds: int = _MAX_WAIT_SECONDS,
+) -> str:
     """Check delegated job progress. Omit job_id to list all jobs.
+
+    To be told when a job finishes, call this with wait=True right after
+    starting it. Claude Code moves a call that runs past two minutes into the
+    background and notifies you when it returns, so you can keep working; no
+    other monitor is needed. Other codex tools stay usable while it waits.
 
     Args:
         job_id: Job id or unique prefix. Empty lists every job, newest first.
         wait: Block until the job reaches a terminal state.
-        timeout_seconds: Max seconds to block when wait=True. Returns the
-            job's current state on expiry — it keeps running regardless.
+        timeout_seconds: Max seconds to block when wait=True. Default and
+            cap 1500, under the 30 minutes after which Claude Code drops a
+            silent stdio call. On expiry it returns the job's current state;
+            the job keeps running, so call again with wait=True.
 
     Returns:
         JSON status: phase, elapsed time, and a tail of the activity log.
     """
+    # Reads run off the event loop: reconciling a record forks `ps`, and a
+    # backgrounded wait polls for up to 25 minutes while other calls arrive.
     if not job_id:
-        records = jobs.list_jobs(limit=25)
+        records = await asyncio.to_thread(jobs.list_jobs, limit=25)
         return json.dumps({
             "count": len(records),
             "jobs": [_summarize(r) for r in records],
@@ -510,26 +535,30 @@ def codex_status(job_id: str = "", wait: bool = False, timeout_seconds: int = 60
     except ValueError as exc:
         return _error("job_not_found", str(exc))
 
-    deadline = time.time() + max(1, timeout_seconds)
+    wait_seconds = min(max(1, timeout_seconds), _MAX_WAIT_SECONDS)
+    deadline = time.time() + wait_seconds
     while True:
-        record = jobs.read_job(resolved)
+        record = await asyncio.to_thread(jobs.read_job, resolved)
         if record is None:
             return _error("job_not_found", f"No job '{resolved}'.")
 
         done = record.get("status") in jobs.TERMINAL_STATUSES
         if done or not wait or time.time() >= deadline:
             payload = _summarize(record)
-            payload["log_tail"] = jobs.read_log(resolved, tail_lines=15)
+            payload["log_tail"] = await asyncio.to_thread(
+                jobs.read_log, resolved, tail_lines=15
+            )
             if done:
                 payload["next_step"] = f"Collect it with codex_result('{resolved}')."
             elif wait:
                 payload["note"] = (
-                    f"Still {record.get('status')} after {timeout_seconds}s. "
-                    f"The job keeps running — poll again."
+                    f"Still {record.get('status')} after {wait_seconds}s. "
+                    f"The job keeps running: call "
+                    f"codex_status('{resolved}', wait=True) again."
                 )
             return json.dumps(payload, indent=2)
 
-        time.sleep(2)
+        await asyncio.sleep(_POLL_SECONDS)
 
 
 @server.tool()

@@ -15,7 +15,7 @@ import shutil
 import subprocess
 import time
 
-# Verified against codex-cli 0.170.0 on 2026-11-18 via `codex debug models`.
+# Verified against codex-cli 0.175.0 on 2026-12-10 via `codex debug models`.
 # Only used when the live query fails (codex missing, offline, format change).
 #
 # Entries here are a last-known-good snapshot, never an allow-list: the live

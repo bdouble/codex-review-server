@@ -5,6 +5,26 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **`codex_status(wait=True)` is now the way to be told when a job finishes.**
+  Claude Code moves an MCP call that runs past two minutes to the background
+  and notifies the agent when it returns. The wait is now async, so other
+  codex tool calls in the session no longer hang behind it. Its default
+  `timeout_seconds` rises from 600 to 1500, which is also now its cap, under the 30-minute limit Claude
+  Code puts on a silent stdio call. Launch responses, the expiry note, tool
+  docs, the delegation skill and the commands now tell agents to wait this way
+  instead of polling or building their own monitor.
+
+- Verified against **codex-cli 0.175.0**. The flags the server uses are
+  unchanged. `exec` and `exec resume` gain `--cloud`, `--env`, `--remote` and
+  `--remote-auth-token-env`, which the server does not use. The help text now
+  calls `-c` deprecated, but it still works without a warning. The live
+  catalog adds a hidden `gpt-reserve` model, which the server filters out like
+  other hidden entries.
+
 ## [2.7.0] — 2026-11-18
 
 **GPT-6.2 Sol and Astra.** Verified against **codex-cli 0.170.0**, whose only

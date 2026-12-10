@@ -37,7 +37,9 @@ Reviews are worth real reasoning budget. Use `high` for a routine diff and
 This matches the `codex-delegation` skill's routing table. Pass `verify_command` on `--fix` runs when the repo
 has tests.
 
-**3. Report the job id, then poll** with `codex_status(job_id, wait=True)`.
+**3. Report the job id, then wait** with `codex_status(job_id, wait=True)`.
+Claude Code moves it to the background after two minutes and notifies you when
+the review finishes; if it returns still running, call it again.
 
 **4. Triage the findings — do not just relay them.** For each one, read the
 cited code yourself. A cross-model reviewer without your context produces both

@@ -12,7 +12,8 @@ a diff blob), using ChatGPT subscription auth — no API keys.
 Cross-model code review is still here; it's now one job type among many.
 
 Every task is a background job: tools return a `job_id` immediately, and the
-caller polls. Nine tools: `codex_delegate`, `codex_follow_up`, `codex_status`,
+caller waits with `codex_status(wait=True)`, which Claude Code backgrounds and
+turns into a completion notification. Nine tools: `codex_delegate`, `codex_follow_up`, `codex_status`,
 `codex_result`, `codex_cancel`, `codex_models`, `codex_review`,
 `codex_review_and_fix`, `codex_fix`.
 
@@ -73,6 +74,10 @@ claude mcp add --scope user codex-delegate -- $(pwd)/.venv/bin/python3 $(pwd)/se
   tidiness: an unreaped zombie child still answers `kill(pid, 0)`, so a crashed
   worker would pin its job at `running` forever. Reparenting makes PID liveness
   truthful for `jobs.reconcile()`, which settles dead-worker jobs at read time.
+- **`codex_status` is the only `async` tool**, and its wait must stay
+  non-blocking. FastMCP runs sync tools on the event loop, so a sync wait
+  stalls every other call in the session — exactly when Claude Code has
+  backgrounded the wait and the agent has moved on to other codex calls.
 - **Codex leads its own process group**, and everything that stops it signals
   that group rather than the bare pid. This is what makes `CODEX_TIMEOUT`
   mean anything: codex spawns MCP servers and shells, they inherit its stdout
@@ -100,7 +105,7 @@ claude mcp add --scope user codex-delegate -- $(pwd)/.venv/bin/python3 $(pwd)/se
 
 ## Codex CLI Gotchas
 
-Re-verified against codex-cli 0.170.0 on 2026-11-18. These contradict parts of
+Re-verified against codex-cli 0.175.0 on 2026-12-10. These contradict parts of
 the published docs — trust the CLI, and re-verify with `codex exec --help`
 before assuming.
 
@@ -108,15 +113,17 @@ before assuming.
   `--sandbox`, `--color`, and `-C/--cd`. Sandbox on a resume must go through
   `-c sandbox_mode="..."`.
 - **`-c` values are parsed as TOML**, so strings need quotes:
-  `-c model_reasoning_effort='"xhigh"'`.
+  `-c model_reasoning_effort='"xhigh"'`. The help text calls `-c` deprecated,
+  but it still works silently, and neither reasoning effort nor a resume's
+  sandbox has a dedicated flag. Re-check both on each upgrade.
 - **Daybreak needs codex-cli ≥ 0.167** for `--cyber-access-program`. An
   older CLI rejects the argv with exit 2, so the server probes
   `codex exec --help` once per binary (`supports_cyber_access_program`) and
   runs jobs without Daybreak there, with a launch `warning`. The request keeps
   `wanted_cyber_access_program`, so follow-ups regain Daybreak after
   `codex update`. GPT-6.1 Sol needs ≥ 0.159, and GPT-6 Sol and Luna ≥ 0.156:
-  older CLIs don't list them. GPT-6.2 Sol and Astra are listed on 0.167.0 and
-  0.170.0; nothing older was checked.
+  older CLIs don't list them. GPT-6.2 Sol and Astra are listed on 0.167.0
+  through 0.175.0; nothing older was checked.
 - **Effort support is per-model.** Luna (5.6 and 6) has no `ultra`. Codex
   does not enforce this itself (6 Luna at `ultra` exits 0), so our up-front
   check is the only guard. `codex debug models` is the authority, and it is

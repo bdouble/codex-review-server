@@ -4,10 +4,13 @@ The worker spawn is stubbed throughout — these cover validation, job wiring,
 and response shape, not real Codex runs.
 """
 
+import asyncio
+import inspect
 import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -79,7 +82,10 @@ def plain_dir(tmp_path):
 
 
 def _call(fn, **kwargs):
-    return json.loads(fn(**kwargs))
+    out = fn(**kwargs)
+    if inspect.iscoroutine(out):
+        out = asyncio.run(out)
+    return json.loads(out)
 
 
 class TestDelegateValidation:
@@ -300,6 +306,57 @@ class TestStatus:
         started = _call(codex_delegate, task="do x", project_dir=project)
         result = _call(codex_status, job_id=started["job_id"][:14])
         assert result["job_id"] == started["job_id"]
+
+    def test_wait_leaves_server_free_for_other_calls(self, project, monkeypatch):
+        # Claude Code backgrounds a long wait=True call and keeps working, so
+        # the agent's next codex tool call must not queue behind the wait.
+        # Reconciling a running record forks `ps` (here: a slow stub), and
+        # that must happen off the event loop.
+        monkeypatch.setattr(server_module, "_POLL_SECONDS", 0.05)
+        started = _call(codex_delegate, task="do x", project_dir=project)
+        job_id = started["job_id"]
+        jobs.update_job(job_id, status="running", worker_pid=os.getpid())
+
+        def slow_worker_check(pid, job_id="", token=""):
+            time.sleep(0.5)
+            return pid == os.getpid()
+
+        monkeypatch.setattr(jobs, "_is_our_worker", slow_worker_check)
+
+        async def scenario():
+            waiter = asyncio.create_task(server_module.server.call_tool(
+                "codex_status",
+                {"job_id": job_id, "wait": True, "timeout_seconds": 30},
+            ))
+            t0 = time.monotonic()
+            await asyncio.sleep(0.1)
+            loop_stall = time.monotonic() - t0
+            await server_module.server.call_tool("codex_status", {})
+            listed_while_waiting = not waiter.done()
+            jobs.update_job(job_id, status="completed", worker_pid=None)
+            await asyncio.wait_for(waiter, 10)
+            return loop_stall, listed_while_waiting
+
+        loop_stall, listed_while_waiting = asyncio.run(scenario())
+        assert loop_stall < 0.4
+        assert listed_while_waiting
+
+    def test_wait_expiry_says_to_wait_again(self, project, monkeypatch):
+        monkeypatch.setattr(server_module, "_POLL_SECONDS", 0.01)
+        started = _call(codex_delegate, task="do x", project_dir=project)
+        result = _call(codex_status, job_id=started["job_id"], wait=True,
+                       timeout_seconds=1)
+        assert f"codex_status('{started['job_id']}', wait=True)" in result["note"]
+
+    def test_wait_is_capped_under_claude_codes_idle_limit(self, project, monkeypatch):
+        started = _call(codex_delegate, task="do x", project_dir=project)
+        # Each clock read jumps 1000s, so the wait ends on its first recheck.
+        clock = iter(range(0, 10**6, 1000))
+        monkeypatch.setattr(server_module.time, "time", lambda: next(clock))
+        monkeypatch.setattr(server_module, "_POLL_SECONDS", 0)
+        result = _call(codex_status, job_id=started["job_id"], wait=True,
+                       timeout_seconds=3600)
+        assert "after 1500s" in result["note"]
 
 
 class TestResult:
