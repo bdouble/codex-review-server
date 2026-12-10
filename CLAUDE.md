@@ -113,10 +113,9 @@ before assuming.
   `--sandbox`, `--color`, and `-C/--cd`. Sandbox on a resume must go through
   `-c sandbox_mode="..."`.
 - **`-c` values are parsed as TOML**, so strings need quotes:
-  `-c model_reasoning_effort='"xhigh"'`. Since 0.175 the help text calls `-c`
-  "Deprecated. Override a legacy configuration key", but it still works and
-  prints no warning, and neither reasoning effort nor a resume's sandbox has a
-  dedicated flag yet. Check again on each upgrade.
+  `-c model_reasoning_effort='"xhigh"'`. The help text calls `-c` deprecated,
+  but it still works silently, and neither reasoning effort nor a resume's
+  sandbox has a dedicated flag. Re-check both on each upgrade.
 - **Daybreak needs codex-cli ≥ 0.167** for `--cyber-access-program`. An
   older CLI rejects the argv with exit 2, so the server probes
   `codex exec --help` once per binary (`supports_cyber_access_program`) and
