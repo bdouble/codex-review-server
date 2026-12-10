@@ -5,6 +5,17 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Verified against **codex-cli 0.175.0**. The flags the server uses are
+  unchanged. `exec` and `exec resume` gain `--cloud`, `--env`, `--remote` and
+  `--remote-auth-token-env`, which the server does not use. The help text now
+  calls `-c` deprecated, but it still works without a warning. The live
+  catalog adds a hidden `gpt-reserve` model, which the server filters out like
+  other hidden entries.
+
 ## [2.7.0] — 2026-11-18
 
 **GPT-6.2 Sol and Astra.** Verified against **codex-cli 0.170.0**, whose only

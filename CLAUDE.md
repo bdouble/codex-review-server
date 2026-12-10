@@ -100,7 +100,7 @@ claude mcp add --scope user codex-delegate -- $(pwd)/.venv/bin/python3 $(pwd)/se
 
 ## Codex CLI Gotchas
 
-Re-verified against codex-cli 0.170.0 on 2026-11-18. These contradict parts of
+Re-verified against codex-cli 0.175.0 on 2026-12-10. These contradict parts of
 the published docs — trust the CLI, and re-verify with `codex exec --help`
 before assuming.
 
@@ -108,15 +108,18 @@ before assuming.
   `--sandbox`, `--color`, and `-C/--cd`. Sandbox on a resume must go through
   `-c sandbox_mode="..."`.
 - **`-c` values are parsed as TOML**, so strings need quotes:
-  `-c model_reasoning_effort='"xhigh"'`.
+  `-c model_reasoning_effort='"xhigh"'`. Since 0.175 the help text calls `-c`
+  "Deprecated. Override a legacy configuration key", but it still works and
+  prints no warning, and neither reasoning effort nor a resume's sandbox has a
+  dedicated flag yet. Check again on each upgrade.
 - **Daybreak needs codex-cli ≥ 0.167** for `--cyber-access-program`. An
   older CLI rejects the argv with exit 2, so the server probes
   `codex exec --help` once per binary (`supports_cyber_access_program`) and
   runs jobs without Daybreak there, with a launch `warning`. The request keeps
   `wanted_cyber_access_program`, so follow-ups regain Daybreak after
   `codex update`. GPT-6.1 Sol needs ≥ 0.159, and GPT-6 Sol and Luna ≥ 0.156:
-  older CLIs don't list them. GPT-6.2 Sol and Astra are listed on 0.167.0 and
-  0.170.0; nothing older was checked.
+  older CLIs don't list them. GPT-6.2 Sol and Astra are listed on 0.167.0
+  through 0.175.0; nothing older was checked.
 - **Effort support is per-model.** Luna (5.6 and 6) has no `ultra`. Codex
   does not enforce this itself (6 Luna at `ultra` exits 0), so our up-front
   check is the only guard. `codex debug models` is the authority, and it is
