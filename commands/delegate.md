@@ -1,6 +1,6 @@
 ---
 description: Delegate a task to Codex as a background agent — engineering, research, or writing
-argument-hint: "<task> [--write] [--model astra|sol|terra|luna|daybreak] [--effort low|medium|high|xhigh|max|ultra] [--verify <cmd>] [--wait]"
+argument-hint: "<task> [--write] [--model astra|sol|terra|luna|daybreak] [--effort low|medium|high|xhigh|max|ultra|persistent] [--verify <cmd>] [--wait]"
 allowed-tools: mcp__plugin_codex-delegate_codex-delegate__codex_delegate, mcp__plugin_codex-delegate_codex-delegate__codex_status, mcp__plugin_codex-delegate_codex-delegate__codex_result, mcp__plugin_codex-delegate_codex-delegate__codex_models, Read, Grep, Glob, Bash(git diff:*), Bash(git status:*), Bash(git log:*)
 ---
 
@@ -20,8 +20,8 @@ $ARGUMENTS
 | Flag | Meaning |
 |---|---|
 | `--write` | Allow file edits (`write=True`). Without it the run is read-only. |
-| `--model` | `astra` → `gpt-6.2-astra`, `sol` → `gpt-6.2-sol`, `luna` → `gpt-6-luna`, `terra` → `gpt-6.1-terra`, `daybreak` → `gpt-6-sol`, which runs under Daybreak Blue where the account has it. A full slug also works (e.g. `gpt-daybreak-blue-latest`, `gpt-5.6-sol`). |
-| `--effort` | `low`…`xhigh`, plus `max` and `ultra`. Support is per-model; `codex_models` is the authority. |
+| `--model` | `astra` → `gpt-6.3-astra`, `sol` → `gpt-6.2-sol`, `luna` → `gpt-6-luna`, `terra` → `gpt-6.1-terra`, `daybreak` → `gpt-6-sol`, which runs under Daybreak Blue where the account has it. A full slug also works (e.g. `gpt-6.2-astra`, `gpt-daybreak-blue-latest`, `gpt-5.6-sol`). |
+| `--effort` | `low`…`xhigh`, plus `max` and `ultra`, and `persistent` on `gpt-6.3-astra` only. Support is per-model; `codex_models` is the authority. |
 | `--verify` | Shell command to check the work, e.g. `--verify "pytest -q"`. |
 | `--wait` | Block until done instead of returning the job id. |
 

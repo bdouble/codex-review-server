@@ -557,3 +557,43 @@ class TestDaybreakProgram:
     def test_never_taken_from_the_fallback(self, monkeypatch):
         monkeypatch.setattr(models.shutil, "which", lambda _: None)
         assert models.daybreak_program("gpt-6-sol") is None
+
+
+# codex-cli 0.177.4, verified live on 2026-12-14: gpt-6.3-astra is new, and is
+# the first model with `persistent`, an effort for long-running tasks.
+SAMPLE_0177 = {"models": [
+    _with_programs(_entry("gpt-6.3-astra", [*_ALL, "persistent"]), "standard"),
+    *SAMPLE_0170["models"],
+]}
+
+
+class TestCodex0177Catalog:
+    def test_gpt6_3_astra_takes_every_effort_including_persistent(self, monkeypatch):
+        _stub_codex(monkeypatch, json.dumps(SAMPLE_0177))
+        catalog = models.get_catalog()
+        assert catalog["gpt-6.3-astra"]["efforts"][-1] == "persistent"
+        for effort in (*_ALL, "persistent"):
+            assert models.validate("gpt-6.3-astra", effort) is None
+
+    def test_persistent_is_rejected_where_the_catalog_does_not_offer_it(
+        self, monkeypatch
+    ):
+        _stub_codex(monkeypatch, json.dumps(SAMPLE_0177))
+        error = models.validate("gpt-6.2-sol", "persistent")
+        assert "not supported by gpt-6.2-sol" in error
+
+    def test_gpt6_3_astra_gets_no_daybreak(self, monkeypatch):
+        # It lists only the standard cyber program, like the 6.2 models.
+        _stub_codex(monkeypatch, json.dumps(SAMPLE_0177))
+        assert models.daybreak_program("gpt-6.3-astra") is None
+
+    def test_fallback_carries_gpt6_3_astra(self, monkeypatch):
+        monkeypatch.setattr(models.shutil, "which", lambda _: None)
+        entry = models.FALLBACK_CATALOG["gpt-6.3-astra"]
+        assert entry["default_effort"] == "medium"
+        assert models.validate("gpt-6.3-astra", "persistent") is None
+        assert models.validate("gpt-6.2-astra", "persistent") is not None
+
+    def test_default_model_is_unchanged(self):
+        assert config.DEFAULT_MODEL == "gpt-6.2-sol"
+

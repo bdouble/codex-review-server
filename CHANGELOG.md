@@ -5,6 +5,35 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.0] — 2026-12-14
+
+**GPT-6.3 Astra, and codex-cli 0.177.4 compatibility.** The flags the server
+uses are unchanged in 0.177.4. The only help-text change is a note that
+`--output-schema` is not supported with `codex exec review`, which the server
+does not use. Fresh runs, resumes, `--output-schema` and Daybreak Blue
+(fresh and follow-up, checked in the rollout) were re-verified live.
+
+### Added
+
+- **GPT-6.3 Astra (`gpt-6.3-astra`)**, the new most capable model. It takes
+  every effort up to `ultra`, plus `persistent`, and its catalog default is
+  `medium`. It lists only the standard cyber program, so it runs without
+  Daybreak. It needs codex-cli 0.177 or newer: 0.175.0 does not list it.
+- **`persistent` effort**, which keeps the model working on long-running
+  tasks. Only 6.3 Astra offers it. The server already took it with no code
+  change, because efforts are checked against the live catalog. It is now
+  documented, and the fallback catalog knows it. A job at `persistent` still
+  stops at `CODEX_TIMEOUT`. The delegation skill does not pick it on its own.
+
+### Changed
+
+- `/codex:delegate` and `/codex:review`: the `astra` alias now means
+  `gpt-6.3-astra`. `gpt-6.2-astra` is still reachable by its full slug. The
+  delegation skill sends "best model" and last-resort work to 6.3 Astra.
+- **The default is still `gpt-6.2-sol` at `high`**, since there is no 6.3 Sol.
+- The fallback catalog matches 0.177.4's descriptions, so 6.2 Astra is now
+  "previous generation".
+
 ## [2.8.0] — 2026-12-10
 
 **Completion notifications without polling, and codex-cli 0.175.0

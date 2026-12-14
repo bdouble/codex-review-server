@@ -6,7 +6,8 @@ server-side by OpenAI and every call using it started failing with a 400.
 Reading the catalog live means new models work without a code change, and
 deprecated ones are caught before we spend 20 minutes on a doomed run.
 
-Effort validity is per-model — the Luna models support `max` but not `ultra`.
+Effort validity is per-model — the Luna models support `max` but not `ultra`,
+and only GPT-6.3 Astra offers `persistent`.
 """
 
 import json
@@ -15,12 +16,20 @@ import shutil
 import subprocess
 import time
 
-# Verified against codex-cli 0.175.0 on 2026-12-10 via `codex debug models`.
+# Verified against codex-cli 0.177.4 on 2026-12-14 via `codex debug models`.
 # Only used when the live query fails (codex missing, offline, format change).
 #
 # Entries here are a last-known-good snapshot, never an allow-list: the live
 # catalog is always preferred, and `validate` lets unknown slugs through.
 FALLBACK_CATALOG = {
+    # The only model with `persistent`, an effort the catalog describes as
+    # "Keep working on long-running tasks".
+    "gpt-6.3-astra": {
+        "efforts": ["low", "medium", "high", "xhigh", "max", "ultra", "persistent"],
+        "default_effort": "medium",
+        "display_name": "GPT-6.3-Astra",
+        "description": "Our most capable and intuitive model.",
+    },
     "gpt-6.2-sol": {
         "efforts": ["low", "medium", "high", "xhigh", "max", "ultra"],
         "default_effort": "low",
@@ -31,7 +40,7 @@ FALLBACK_CATALOG = {
         "efforts": ["low", "medium", "high", "xhigh", "max", "ultra"],
         "default_effort": "low",
         "display_name": "GPT-6.2-Astra",
-        "description": "Our most capable model for complex coding and professional work.",
+        "description": "Previous generation model for complex coding and professional work.",
     },
     "gpt-6.1-terra": {
         "efforts": ["low", "medium", "high", "xhigh", "max", "ultra"],

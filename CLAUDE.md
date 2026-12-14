@@ -105,7 +105,7 @@ claude mcp add --scope user codex-delegate -- $(pwd)/.venv/bin/python3 $(pwd)/se
 
 ## Codex CLI Gotchas
 
-Re-verified against codex-cli 0.175.0 on 2026-12-10. These contradict parts of
+Re-verified against codex-cli 0.177.4 on 2026-12-14. These contradict parts of
 the published docs — trust the CLI, and re-verify with `codex exec --help`
 before assuming.
 
@@ -123,12 +123,15 @@ before assuming.
   `wanted_cyber_access_program`, so follow-ups regain Daybreak after
   `codex update`. GPT-6.1 Sol needs ≥ 0.159, and GPT-6 Sol and Luna ≥ 0.156:
   older CLIs don't list them. GPT-6.2 Sol and Astra are listed on 0.167.0
-  through 0.175.0; nothing older was checked.
+  through 0.177.4; nothing older was checked. GPT-6.3 Astra is listed on
+  0.177.4 but not 0.175.0 (0.176 was not checked).
 - **Effort support is per-model.** Luna (5.6 and 6) has no `ultra`. Codex
   does not enforce this itself (6 Luna at `ultra` exits 0), so our up-front
-  check is the only guard. `codex debug models` is the authority, and it is
-  per-account: the access-gated `gpt-daybreak-blue-latest` appears only where
-  it has been approved.
+  check is the only guard. Efforts are open-ended strings taken from the
+  catalog, never a fixed list here: 6.3 Astra added `persistent`, and it
+  worked with no code change. `codex debug models` is the authority, and it
+  is per-account: the access-gated `gpt-daybreak-blue-latest` appears only
+  where it has been approved.
 - **Daybreak is an access program, requested per turn.** The catalog's
   `available_access_programs.cyber` lists the programs each model allows on
   this account. `exec` and `exec resume` both take
@@ -182,7 +185,7 @@ All optional; configured in `.env` (see `.env.example`). The older
 |----------|---------|-------|
 | `CODEX_MODEL` | `gpt-6.2-sol` | Validated against the live catalog |
 | `CODEX_PREFER_DAYBREAK` | `true` | Run any model under Daybreak Blue when the account's live catalog offers it for that model |
-| `CODEX_EFFORT` | `high` | `low`/`medium`/`high`/`xhigh`/`max`/`ultra` |
+| `CODEX_EFFORT` | `high` | `low`/`medium`/`high`/`xhigh`/`max`/`ultra`/`persistent` (per-model) |
 | `CODEX_TIMEOUT` | `4500` | Seconds; repo-aware work takes 10-20 min, `ultra` longer |
 | `CODEX_FOCUS` | `all` | `bugs`/`security`/`performance`/`all` |
 | `CODEX_HOME_DIR` | `~/.codex` | Codex CLI credentials directory |
