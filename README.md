@@ -57,7 +57,8 @@ Durable capability tiers rather than a version list:
 | Model | Best for | Efforts |
 |-------|----------|---------|
 | `gpt-6.2-sol` | Fast, go-to model for coding and everyday work. **Default.** | low → xhigh, `max`, `ultra` |
-| `gpt-6.2-astra` | The most capable model, for complex coding and professional work. | low → xhigh, `max`, `ultra` |
+| `gpt-6.3-astra` | The most capable model. Its catalog default effort is `medium`. Needs codex-cli 0.177 or newer. | low → xhigh, `max`, `ultra`, `persistent` |
+| `gpt-6.2-astra` | Previous generation of Astra, for complex coding and professional work. | low → xhigh, `max`, `ultra` |
 | `gpt-6.1-terra` | Efficient; strong at visual understanding and computer use. Its catalog default effort is `low`. | low → xhigh, `max`, `ultra` |
 | `gpt-6.1-sol` / `gpt-6-astra` | Previous generation of Sol and Astra. | low → xhigh, `max`, `ultra` |
 | `gpt-6-sol` | Older workhorse, and the Daybreak Blue model for defensive security work on approved accounts. | low → xhigh, `max`, `ultra` |
@@ -77,7 +78,7 @@ mainline Daybreak Blue model), the Luna models and the GPT-5.6 models. The flag
 is experimental, so the job's verification reads codex's own record of the
 turn and fails if the program was not sent.
 
-The GPT-6.2 and GPT-6.1 models and `gpt-6-astra` get Daybreak only with Daybreak
+The GPT-6.3, GPT-6.2 and GPT-6.1 models and `gpt-6-astra` get Daybreak only with Daybreak
 Red approval, so their catalog entries list just the standard program, and
 they run without it. Each job reports `cyber_access_program`, so you can see
 whether Daybreak was requested. `CODEX_PREFER_DAYBREAK=false` turns all of this off
@@ -95,6 +96,8 @@ Things that will bite you if you don't know them — all enforced by the server:
 - **Effort validity is per-model.** Luna (5.6 and 6) has no `ultra`. An
   invalid pair is rejected up front rather than failing ten minutes in.
 - **`ultra` coordinates several agents in parallel.** Much slower and costlier.
+- **`persistent` keeps working on long-running tasks.** Only `gpt-6.3-astra`
+  offers it. The job is still cut off at `CODEX_TIMEOUT`, so raise that first.
 - **Most Sol, Astra and Terra models default to `low`** in the catalog and are
   strong there, the 6.2 models included. Start lower than you'd think;
   `codex_models` lists each model's default.

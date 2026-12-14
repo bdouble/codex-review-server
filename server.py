@@ -369,9 +369,11 @@ def codex_delegate(
             under Daybreak Blue when the account's catalog offers it for that
             model (e.g. gpt-6-sol); the response's cyber_access_program says
             so. Call codex_models for the live catalog.
-        effort: low|medium|high|xhigh|max|ultra. Defaults to CODEX_EFFORT.
-            "ultra" (not on Luna) runs several agents in parallel — slow, for
-            genuinely hard problems.
+        effort: low|medium|high|xhigh|max|ultra|persistent. Defaults to
+            CODEX_EFFORT. "ultra" (not on Luna) runs several agents in
+            parallel — slow, for genuinely hard problems. "persistent"
+            (gpt-6.3-astra only) keeps working on long-running tasks, still
+            bounded by CODEX_TIMEOUT.
         write: True to allow file edits (workspace-write). Default read-only.
         context: Background Codex should have — constraints, prior findings,
             acceptance criteria.
@@ -663,7 +665,7 @@ def codex_models() -> str:
     server's assumptions — including models released after this server was
     written, and access-gated ones such as gpt-daybreak-blue-latest that exist
     only on approved accounts. Effort support is per-model: the Luna models have no
-    "ultra".
+    "ultra", and only gpt-6.3-astra has "persistent".
 
     Returns:
         JSON catalog with each model's description, efforts, default effort

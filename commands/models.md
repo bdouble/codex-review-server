@@ -19,8 +19,9 @@ values).
 
 Worth calling out to the user when relevant:
 
-- **Effort support is per-model.** The Luna models have no `ultra`. Asking
-  for an unsupported effort is rejected up front rather than failing mid-run.
+- **Effort support is per-model.** The Luna models have no `ultra`, and only
+  `gpt-6.3-astra` has `persistent`. Asking for an unsupported effort is
+  rejected up front rather than failing mid-run.
 - **`ultra` coordinates several agents in parallel** — substantially slower and
   costlier, worth it only for genuinely hard problems.
 - **The catalog is per-account.** Access-gated models such as
