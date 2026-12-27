@@ -60,7 +60,7 @@ safeguards: the account isn't approved, the live catalog couldn't be read,
 response then carries a `warning`). Tell the user rather than implying otherwise. A
 finished Daybreak job's `verification` includes a `cyber_access_program`
 check, read from codex's own record of the turn. On any other job, that check
-appears only as a `warn`: the job ran under Daybreak without requesting it.
+appears only as a `warn`: codex sent a Daybreak program the job didn't request.
 Tell the user that too.
 
 Constraints that are enforced, not advisory:

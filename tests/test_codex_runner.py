@@ -266,6 +266,18 @@ class TestCyberFlagSupport:
         self._cli(tmp_path, monkeypatch, "--output-schema <FILE>")
         assert codex_runner.supports_cyber_access_program() is False
 
+    def test_help_is_read_without_colour(self, tmp_path, monkeypatch):
+        # CLICOLOR_FORCE makes codex colour its help even when piped, which
+        # splits "--effort <LEVEL>" with escape codes. NO_COLOR outranks it.
+        script = tmp_path / "codex"
+        script.write_text(
+            '#!/bin/bash\n[ -n "$NO_COLOR" ] && echo "--effort <LEVEL>"'
+            " || printf '\\033[1m--effort\\033[0m <LEVEL>\\n'\n")
+        script.chmod(0o755)
+        monkeypatch.setattr(codex_runner, "find_codex_binary", lambda: str(script))
+        monkeypatch.delenv("NO_COLOR", raising=False)
+        assert codex_runner._effort_args("high") == ["--effort", "high"]
+
     def test_unreadable_help_assumes_support(self, tmp_path, monkeypatch):
         # Codex is broken either way; the job's own failure explains why.
         self._cli(tmp_path, monkeypatch, "boom", exit_code=1)

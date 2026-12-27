@@ -32,7 +32,8 @@ turns into a completion notification. Nine tools: `codex_delegate`, `codex_follo
 - **`worker.py`** — Detached per-job worker. Daemonizes, runs codex, verifies,
   records the terminal state.
 - **`verify.py`** — Git-grounded verification, the `verify_command` runner,
-  and the rollout check that codex really sent a Daybreak job's program.
+  and the rollout check that codex sent the cyber program the job requested,
+  or none.
 - **`config.py`** — Live-reloaded config via `classproperty`, plus
   `subprocess_env()`.
 - **`.claude-plugin/`, `commands/`, `skills/`** — plugin packaging. The MCP
@@ -119,7 +120,8 @@ before assuming.
   has no flag. Re-check both on each upgrade.
 - **Effort goes through `--effort` where the CLI has it** (0.180+), else
   `-c model_reasoning_effort`, which 0.180 warns about. Older CLIs reject the
-  flag, so `_exec_help` probes `codex exec --help` once per binary.
+  flag, so `_exec_help` probes `codex exec --help`, once per process: once per
+  job in the worker.
 - **Daybreak needs codex-cli ≥ 0.161** for `--cyber-access-program` (from
   codex's source; run live here from 0.167). An older CLI rejects the argv with
   exit 2, so the server checks the same probe (`supports_cyber_access_program`)
@@ -137,8 +139,8 @@ before assuming.
   is per-account.
 - **Daybreak is an access program, requested per turn.** The catalog's
   `available_access_programs.cyber` lists the programs each model allows on
-  this account, and `daybreak_availability` beside it says why one is missing:
-  `enrollment_required` is the account, `unavailable_for_model` the model.
+  this account, and `daybreak_availability` beside it says why Daybreak is
+  missing: `enrollment_required` or `unavailable_for_model`.
   `exec` and `exec resume` both take
   `--cyber-access-program daybreak_blue` (marked experimental). It applies to
   that turn only: a resume without it runs as `standard`, unless codex's own
@@ -156,13 +158,15 @@ before assuming.
   Blue explicitly, and the boolean leaves the choice of program to codex. Nor
   replace `-c daybreak=false` with `--cyber-access-program standard`: codex
   sends the flag without checking that the provider and model take a program.
-  The cost is that an organization's managed config, which outranks `-c`, can
-  still turn Daybreak on; verification then adds a `warn`.
+  The cost is that a legacy `managed_config.toml` (file or MDM), the only layer
+  that outranks `-c`, can still turn Daybreak on. An uncovered model then fails
+  to start, and verification adds a `warn` for a covered one.
 - **The rollout records the request, not the grant.** Nothing in `--json`
   echoes the program; the rollout's `turn_context.cyber_access_program` is the
   only record, so verification reads it (exec gives only the thread id, so the
   file is found by `sessions/*/*/*/rollout-*-<thread_id>.jsonl` under the
-  home codex ran in). A pass therefore proves the request, not the grant.
+  home codex ran in). A resumed thread keeps one rollout, so only turns logged
+  after the job started count. A pass therefore proves the request, not the grant.
   Every refusal of the flag seen so far has been a 403, retried, then a failed
   turn with exit 1. The catalog is not an exact predictor either: on 0.167.0 the
   alternate home's catalog lists only `standard` for `gpt-6-sol`, yet a

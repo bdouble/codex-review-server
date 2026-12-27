@@ -78,11 +78,11 @@ is experimental, so the job's verification reads codex's own record of the
 turn and fails if the program was not sent.
 
 The GPT-6.3, GPT-6.2 and GPT-6.1 models and `gpt-6-astra` run without it: the
-catalog lists just the standard program for them, and marks Daybreak as
-unavailable for the model rather than for the account. Each job reports `cyber_access_program`, so you can see
-whether Daybreak was requested. `CODEX_PREFER_DAYBREAK=false` turns all of this off
-for new jobs; a follow-up keeps its thread's model and Daybreak setting unless
-you pass `model`.
+catalog lists just the standard program for them, and gives the reason as
+`unavailable_for_model`, not `enrollment_required`. Each job reports
+`cyber_access_program`, so you can see whether Daybreak was requested.
+`CODEX_PREFER_DAYBREAK=false` turns all of this off for new jobs; a follow-up
+keeps its thread's model and Daybreak setting unless you pass `model`.
 
 Daybreak needs **codex-cli 0.161 or newer**, the first with
 `--cyber-access-program`. On an older CLI the server runs jobs without
@@ -94,8 +94,9 @@ Codex's own `daybreak` setting does not affect jobs. `/daybreak` in the
 interactive CLI saves `daybreak = true` to `config.toml`, and codex then
 refuses to start any model Daybreak doesn't cover, the default `gpt-6.2-sol`
 included. So a job that isn't a Daybreak job runs with `-c daybreak=false`.
-Only an organization's managed Codex config can override that, and the job's
-verification then warns.
+Only a legacy `managed_config.toml`, which some organizations deploy, outranks
+that. A model Daybreak doesn't cover then fails to start, and verification warns
+about any other job whose rollout records a Daybreak program.
 
 Things that will bite you if you don't know them — all enforced by the server:
 
@@ -156,8 +157,8 @@ compares the repo against a snapshot taken before the run:
 | `read_only_respected` | read-only job | `fail` if files changed anyway |
 | `verify_command` | you passed one | `fail` on a non-zero exit — the real one, from your own tests |
 | `git_tracking` | not a git repo | `skip` — nothing could be inspected, so `verified` comes back `null` rather than `true` |
-| `cyber_access_program` | Daybreak job (`cyber_access_program` set) | `fail` if codex's rollout shows the turn ran without the program; `skip` if the rollout could not be read |
-| `cyber_access_program` | any other job, only if the rollout records a Daybreak program | `warn` — the job ran under a program it didn't request |
+| `cyber_access_program` | Daybreak job (`cyber_access_program` set) | `fail` if codex's rollout shows the turn ran without the program; `skip` if the rollout could not be read or holds no turn of this job's |
+| `cyber_access_program` | any other job, only if the rollout records a Daybreak program | `warn` — codex sent a program the job didn't request |
 
 `verified` has three states, because "clean" and "unchecked" are different
 claims and a boolean cannot tell them apart:

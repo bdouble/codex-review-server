@@ -80,7 +80,9 @@ def _exec_help() -> str | None:
         try:
             result = subprocess.run(
                 [codex_bin, "exec", "--help"], capture_output=True, text=True,
-                timeout=30, env=build_env(), stdin=subprocess.DEVNULL,
+                # Colour codes, which CLICOLOR_FORCE turns on, would split flags.
+                timeout=30, env={**build_env(), "NO_COLOR": "1"},
+                stdin=subprocess.DEVNULL,
             )
             help_text = result.stdout if result.returncode == 0 else None
         except (subprocess.TimeoutExpired, OSError):
@@ -104,9 +106,10 @@ def supports_cyber_access_program() -> bool:
 def _effort_args(effort: str) -> list[str]:
     """`--effort` where this codex CLI has it (0.180+), else the config key.
 
-    0.180 deprecates the key, and older CLIs reject the flag. When the help
-    cannot be read, use the key, which every CLI so far takes.
+    0.180 deprecates passing the key with `-c`, and older CLIs reject the flag.
+    When the help cannot be read, use the key, which every CLI so far takes.
     """
+    # With the "<", because 0.180's help also mentions --effort in prose.
     if "--effort <" in (_exec_help() or ""):
         return ["--effort", effort]
     return ["-c", f'model_reasoning_effort="{effort}"']
@@ -532,7 +535,7 @@ def run_codex(
     rollout_path}. Raises the typed Codex errors on a recognized failure.
 
     rollout_path is the thread's on-disk record, or None if there is none. The
-    caller reads from it which cyber program the turn really ran under.
+    caller reads from it which cyber program codex sent.
 
     on_spawn(pid) is called as soon as codex starts, so the caller can record
     the pid and reap it later if this process dies without cleaning up.

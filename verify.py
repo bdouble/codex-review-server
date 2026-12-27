@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import subprocess
+from datetime import datetime
 from pathlib import Path
 
 from config import subprocess_env
@@ -314,19 +315,36 @@ def run_verify_command(command: str, project_dir: str,
     }
 
 
-def applied_cyber_program(rollout_path: str | None) -> str | None:
-    """The cyber program codex recorded for the thread's latest turn.
+def _logged_before(entry: dict, since: float | None) -> bool:
+    """Whether a rollout entry is older than `since` (epoch seconds)."""
+    if since is None:
+        return False
+    try:
+        stamp = entry["timestamp"].replace("Z", "+00:00")
+        return datetime.fromisoformat(stamp).timestamp() < since
+    except (KeyError, AttributeError, ValueError):
+        return False
+
+
+def applied_cyber_program(
+    rollout_path: str | None, since: float | None = None
+) -> str | None:
+    """The cyber program codex recorded for this job's latest turn.
+
+    A resumed thread appends to one rollout, so turns logged before `since`,
+    when the job started, belong to earlier jobs. A job that timed out before
+    its own turn was logged must not be judged on one of those.
 
     Read from the rollout's `turn_context` entries, the one place codex writes
     down what it actually sent: exec's event stream never echoes a turn's
     program back. It records the request, not the backend's verdict, so a pass
     means Daybreak was requested. Every refusal seen so far has been a 403 that
-    fails the turn. Raises OSError if the rollout cannot be read, and returns
-    None when no turn recorded a program.
+    fails the turn. Raises OSError if the rollout cannot be read or holds no
+    turn of this job's, and returns None when its turn recorded no program.
     """
     if not rollout_path:
         raise OSError("codex's rollout for this thread was not found")
-    applied = None
+    turn = None
     # The rollout holds whatever the turn's tools printed, so tolerate bad bytes.
     with open(rollout_path, encoding="utf-8", errors="replace") as handle:
         for line in handle:
@@ -336,12 +354,16 @@ def applied_cyber_program(rollout_path: str | None) -> str | None:
                 entry = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            if entry.get("type") == "turn_context":
-                applied = (entry.get("payload") or {}).get("cyber_access_program")
-    return applied
+            if entry.get("type") == "turn_context" and not _logged_before(entry, since):
+                turn = entry.get("payload") or {}
+    if turn is None:
+        raise OSError("codex logged no turn for this job")
+    return turn.get("cyber_access_program")
 
 
-def _cyber_program_check(expected: str, rollout_path: str | None) -> dict:
+def _cyber_program_check(
+    expected: str, rollout_path: str | None, since: float | None
+) -> dict:
     """Confirm the requested program was sent, rather than trusting it was.
 
     `--cyber-access-program` is experimental. A CLI that ignored it, as exec
@@ -349,7 +371,7 @@ def _cyber_program_check(expected: str, rollout_path: str | None) -> dict:
     Daybreak and still succeed, and nothing else would notice.
     """
     try:
-        applied = applied_cyber_program(rollout_path)
+        applied = applied_cyber_program(rollout_path, since)
     except OSError as exc:
         return {
             "name": "cyber_access_program",
@@ -374,17 +396,18 @@ def _cyber_program_check(expected: str, rollout_path: str | None) -> dict:
     }
 
 
-def _unrequested_program_check(rollout_path: str | None) -> dict | None:
-    """Warn when a job that requested no cyber program ran under one.
+def _unrequested_program_check(
+    rollout_path: str | None, since: float | None
+) -> dict | None:
+    """Warn when codex sent a cyber program for a job that requested none.
 
-    The runner turns codex's own `daybreak` setting off for these jobs, but an
-    organization's managed config outranks that. A warning rather than a
-    failure, because the work itself is sound and such an organization would
-    otherwise fail every job. A missing rollout, or one that records no
+    The runner turns codex's own `daybreak` setting off for these jobs, but a
+    legacy `managed_config.toml` outranks that. A warning rather than a failure,
+    because the work itself is sound. A missing rollout, or one that records no
     program, says nothing either way, so there is nothing to report.
     """
     try:
-        applied = applied_cyber_program(rollout_path)
+        applied = applied_cyber_program(rollout_path, since)
     except OSError:
         return None
     if applied in (None, "standard"):
@@ -394,8 +417,8 @@ def _unrequested_program_check(rollout_path: str | None) -> dict | None:
         "status": "warn",
         "detail": (
             f"This job requested no cyber program, but codex's rollout records "
-            f"{applied}, so it ran under that. A managed codex config can "
-            f"force it."
+            f"that it sent {applied}. A legacy managed_config.toml can force "
+            f"that."
         ),
     }
 
@@ -408,6 +431,7 @@ def verify(
     verify_timeout: int = DEFAULT_VERIFY_TIMEOUT,
     cyber_access_program: str | None = None,
     rollout_path: str | None = None,
+    since: float | None = None,
 ) -> dict:
     """Compare post-task repository state against the pre-task snapshot.
 
@@ -515,8 +539,9 @@ def verify(
                 })
 
     if cyber_access_program:
-        checks.append(_cyber_program_check(cyber_access_program, rollout_path))
-    elif unrequested := _unrequested_program_check(rollout_path):
+        checks.append(
+            _cyber_program_check(cyber_access_program, rollout_path, since))
+    elif unrequested := _unrequested_program_check(rollout_path, since):
         checks.append(unrequested)
 
     if verify_command:

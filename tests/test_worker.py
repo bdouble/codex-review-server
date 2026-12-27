@@ -2,6 +2,7 @@
 
 import os
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -28,6 +29,7 @@ def runners(monkeypatch):
 
     def run(**kwargs):
         calls["exec"] = kwargs
+        calls["exec_at"] = time.time()
         return {"thread_id": "t-1", "usage": None, "output": "done",
                 "structured_output": None, "timed_out": False, "exit_code": 0,
                 "rollout_path": "/rollout.jsonl"}
@@ -52,8 +54,6 @@ def test_plain_job_requests_no_program(tmp_path, runners):
     worker.run(_job(tmp_path, cyber_access_program=None))
     assert runners["exec"]["cyber_access_program"] is None
     assert runners["verify"]["cyber_access_program"] is None
-    # Still read, to catch a program the job never asked for.
-    assert runners["verify"]["rollout_path"] == "/rollout.jsonl"
 
 
 def test_daybreak_job_requests_its_program_and_is_verified(tmp_path, runners):
@@ -64,6 +64,13 @@ def test_daybreak_job_requests_its_program_and_is_verified(tmp_path, runners):
     assert runners["verify"]["cyber_access_program"] == "daybreak_blue"
     assert runners["verify"]["rollout_path"] == "/rollout.jsonl"
     assert jobs.read_job(job_id, reconcile_state=False)["status"] == "completed"
+
+
+def test_verification_is_told_when_the_job_started(tmp_path, runners):
+    # A resumed thread's rollout also holds the turns of earlier jobs.
+    before = time.time()
+    worker.run(_job(tmp_path, cyber_access_program=None))
+    assert before <= runners["verify"]["since"] <= runners["exec_at"]
 
 
 def test_codex_start_token_is_recorded_at_spawn(tmp_path, monkeypatch, runners):

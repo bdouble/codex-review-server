@@ -7,21 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.10.0] — 2026-12-27
 
-**Follow-ups from the 2.9.1 review.** Verified live on codex-cli 0.180.0.
+**`--effort` support, and a warning when Daybreak was not requested.** Verified
+live on codex-cli 0.180.0 and 0.177.4.
 
 ### Added
 
-- **A job that ran under a Daybreak program it never requested now says so.**
-  Verification reads codex's rollout for every job, and adds a
-  `cyber_access_program` check with status `warn` when it records one. Only an
-  organization's managed codex config is known to cause this. The job is not
-  failed.
+- **A job for which codex sent a Daybreak program it never requested now says
+  so.** Verification reads codex's rollout for every job that finishes, and adds
+  a `cyber_access_program` check with status `warn` when it records one. Only a
+  legacy `managed_config.toml` is known to cause this. The job is not failed.
 
 ### Changed
 
 - **Effort is passed as `--effort` where the CLI has it** (0.180 and newer).
-  0.180 deprecated the config key the server used, and dropping it would have
-  failed every job. Older CLIs still get the key.
+  0.180 deprecated passing it with `-c model_reasoning_effort`, and dropping that
+  would have failed every job. Older CLIs still get `-c`.
 - The plugin listing no longer describes a "GPT-5.6 model class", and
   `/codex:follow-up` shows the `--model` and `--effort` options it already took.
 
@@ -30,8 +30,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Daybreak needs codex-cli 0.161, not 0.167.** The docs and two messages gave
   the wrong minimum. The server checks the CLI itself, so jobs were unaffected.
 - **The docs no longer say Daybreak Red approval would bring Daybreak to the
-  GPT-6.1 to 6.3 models and `gpt-6-astra`.** The catalog marks it unavailable for
-  those models, not for the account.
+  GPT-6.1 to 6.3 models and `gpt-6-astra`.** The catalog gives the reason as
+  `unavailable_for_model`, so approval may not change it.
+- **A follow-up is no longer checked against an earlier job's turn.** One that
+  timed out before its own turn was logged could pass the Daybreak check on the
+  thread's previous turn. That check is now a `skip`.
+- 2.9.1's docs said any managed config outranks `-c daybreak=false`. Only a
+  legacy `managed_config.toml` does.
 
 ## [2.9.1] — 2026-12-27
 

@@ -3,6 +3,7 @@
 import json
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -407,6 +408,28 @@ class TestCyberAccessProgramCheck:
         report, checks = self._checks_without_a_program(repo, path)
         assert checks == []
         assert report["verified"] is True
+
+    @pytest.mark.parametrize("requested, status", [(None, None), ("daybreak_blue", "skip")])
+    def test_an_earlier_jobs_turn_is_not_this_jobs(
+        self, repo, tmp_path, requested, status
+    ):
+        # A follow-up can time out before its own turn is logged, leaving an
+        # earlier job's turn as the last one in the thread's rollout.
+        path = tmp_path / "rollout.jsonl"
+        path.write_text(json.dumps({
+            "timestamp": "2026-12-27T21:52:01.655Z", "type": "turn_context",
+            "payload": {"cyber_access_program": "daybreak_blue"}}) + "\n")
+        logged_at = datetime(2026, 12, 27, 21, 52, 1, tzinfo=timezone.utc).timestamp()
+
+        def statuses(since):
+            report = verify.verify(
+                str(repo), verify.snapshot(str(repo)), write=False,
+                cyber_access_program=requested, rollout_path=str(path), since=since)
+            return [c["status"] for c in report["checks"]
+                    if c["name"] == "cyber_access_program"]
+
+        assert statuses(logged_at + 60) == ([status] if status else [])
+        assert statuses(logged_at) == (["pass"] if requested else ["warn"])
 
     def test_undecodable_bytes_do_not_break_verification(self, repo, tmp_path):
         # Every job's rollout is read now, so one bad byte must not cost a
