@@ -663,9 +663,8 @@ def codex_models() -> str:
 
     Read live from the Codex CLI, so it reflects reality rather than this
     server's assumptions — including models released after this server was
-    written, and access-gated ones such as gpt-daybreak-blue-latest that exist
-    only on approved accounts. Effort support is per-model: the Luna models have no
-    "ultra", and only gpt-6.3-astra has "persistent".
+    written. Effort support is per-model: the Luna models have no "ultra", and
+    only gpt-6.3-astra has "persistent".
 
     Returns:
         JSON catalog with each model's description, efforts, default effort

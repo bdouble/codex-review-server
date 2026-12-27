@@ -8,7 +8,7 @@ Two things here are easy to get wrong and are handled explicitly:
 
 1. `codex exec` and `codex exec resume` do NOT share a flag set. `resume`
    rejects `--sandbox`, `--color`, and `-C/--cd`. Sandbox on a resume must go
-   through `-c sandbox_mode=...` instead. Re-verified against codex-cli 0.175.0.
+   through `-c sandbox_mode=...` instead. Re-verified against codex-cli 0.180.0.
 
 2. The prompt is fed via stdin (with `-` as the positional) rather than
    interpolated into an argv string. Task text routinely contains backticks and
@@ -308,6 +308,12 @@ def build_command(
     # even when the thread's earlier turns ran under Daybreak.
     if cyber_access_program:
         cmd += ["--cyber-access-program", cyber_access_program]
+    else:
+        # `/daybreak` in the interactive CLI saves `daybreak = true` as the
+        # config.toml default. Left to apply here, it would put jobs under
+        # Daybreak that report none, and codex refuses to start a model that
+        # Daybreak does not cover, our default included.
+        cmd += ["-c", "daybreak=false"]
 
     # Read the prompt from stdin rather than argv.
     cmd.append("-")

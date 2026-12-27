@@ -24,10 +24,8 @@ Worth calling out to the user when relevant:
   rejected up front rather than failing mid-run.
 - **`ultra` coordinates several agents in parallel** — substantially slower and
   costlier, worth it only for genuinely hard problems.
-- **The catalog is per-account.** Access-gated models such as
-  `gpt-daybreak-blue-latest` appear only where they have been approved, and
-  each model's `cyber_access_programs` lists the programs the account may use
-  with it. A model missing from the list is not a bug. Any model that lists
-  `daybreak_blue` runs under Daybreak Blue.
+- **The catalog is per-account.** A model missing from the list is not a bug.
+  Each model's `cyber_access_programs` lists the programs the account may use
+  with it, and any model that lists `daybreak_blue` runs under Daybreak Blue.
 - **Use the full slug.** The bare `gpt-5.6` alias does not resolve under
   ChatGPT-account auth.

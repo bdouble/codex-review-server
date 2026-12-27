@@ -20,7 +20,7 @@ $ARGUMENTS
 | Flag | Meaning |
 |---|---|
 | `--write` | Allow file edits (`write=True`). Without it the run is read-only. |
-| `--model` | `astra` → `gpt-6.3-astra`, `sol` → `gpt-6.2-sol`, `luna` → `gpt-6-luna`, `terra` → `gpt-6.1-terra`, `daybreak` → `gpt-6-sol`, which runs under Daybreak Blue where the account has it. A full slug also works (e.g. `gpt-6.2-astra`, `gpt-daybreak-blue-latest`, `gpt-5.6-sol`). |
+| `--model` | `astra` → `gpt-6.3-astra`, `sol` → `gpt-6.2-sol`, `luna` → `gpt-6-luna`, `terra` → `gpt-6.1-terra`, `daybreak` → `gpt-6-sol`, which runs under Daybreak Blue where the account has it. A full slug also works (e.g. `gpt-6.2-astra`, `gpt-5.6-sol`). |
 | `--effort` | `low`…`xhigh`, plus `max` and `ultra`, and `persistent` on `gpt-6.3-astra` only. Support is per-model; `codex_models` is the authority. |
 | `--verify` | Shell command to check the work, e.g. `--verify "pytest -q"`. |
 | `--wait` | Block until done instead of returning the job id. |

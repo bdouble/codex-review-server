@@ -16,7 +16,7 @@ import shutil
 import subprocess
 import time
 
-# Verified against codex-cli 0.177.4 on 2026-12-14 via `codex debug models`.
+# Verified against codex-cli 0.180.0 on 2026-12-27 via `codex debug models`.
 # Only used when the live query fails (codex missing, offline, format change).
 #
 # Entries here are a last-known-good snapshot, never an allow-list: the live
@@ -90,16 +90,6 @@ FALLBACK_CATALOG = {
         "display_name": "GPT-5.6-Luna",
         "description": "Legacy fast model for simpler tasks.",
     },
-    # Access-gated: present only on accounts approved for it, so it is absent
-    # from most live catalogs. Listing it here is harmless — the fallback is
-    # only consulted when the live query fails, and unknown-to-the-account
-    # slugs are rejected by codex itself, not by us.
-    "gpt-daybreak-blue-latest": {
-        "efforts": ["low", "medium", "high", "xhigh", "max", "ultra"],
-        "default_effort": "low",
-        "display_name": "Daybreak Blue",
-        "description": "Latest frontier agentic coding model for broad defensive cybersecurity work.",
-    },
 }
 
 # Known-dead slugs, so we can fail with a useful message instead of a raw 400.
@@ -115,6 +105,15 @@ DEPRECATED_MODELS = {
     "gpt-5.4-mini": "Retired from the ChatGPT-account catalog. Use gpt-6-luna.",
     "gpt-5.3-codex-spark": "Retired from the ChatGPT-account catalog. Use gpt-6-luna.",
     "gpt-5.5": "Retired from the ChatGPT-account catalog. Use gpt-6.1-terra.",
+    "gpt-daybreak-blue-latest": (
+        "OpenAI retired this alias on 2026-12-18. Use gpt-6-sol, which runs "
+        "under Daybreak Blue where the account has it."
+    ),
+    "gpt-daybreak-red-latest": (
+        "OpenAI retired this alias on 2026-12-18. This server never requests "
+        "Daybreak Red; gpt-6-sol runs under Daybreak Blue where the account "
+        "has it."
+    ),
 }
 
 # The bare alias resolves only under API-key auth; this server uses ChatGPT auth.
@@ -191,8 +190,8 @@ def _query_catalog(codex_home: str | None = None) -> dict | None:
             # Codex's own one-line summary of what the model is for. Carried
             # through so routing advice comes from the catalog rather than from
             # a table in this repo that goes stale the moment OpenAI ships
-            # something — it is how a caller learns that Daybreak Blue is the
-            # defensive-security model and GPT-6 Luna the fast, cheap one.
+            # something — it is how a caller learns that GPT-6 Luna is the
+            # fast, cheap one.
             "description": entry.get("description") or "",
             # The cyber programs this account may request for the model. Only
             # a live catalog carries this, which is what keeps the fallback
