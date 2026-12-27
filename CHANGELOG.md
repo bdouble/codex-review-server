@@ -32,6 +32,9 @@ still works.
   model Daybreak doesn't cover, the default `gpt-6.2-sol` included, and runs
   `gpt-6-sol` under Daybreak even with `CODEX_PREFER_DAYBREAK=false`. A job
   that requests no cyber program now passes `-c daybreak=false`.
+- **A retired model that codex itself rejects now comes back with its
+  replacement.** This happens when a stale catalog, such as an old
+  `model_catalog_json`, still lists the model.
 
 ## [2.9.0] — 2026-12-14
 

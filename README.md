@@ -94,6 +94,7 @@ Codex's own `daybreak` setting does not affect jobs. `/daybreak` in the
 interactive CLI saves `daybreak = true` to `config.toml`, and codex then
 refuses to start any model Daybreak doesn't cover, the default `gpt-6.2-sol`
 included. So a job that isn't a Daybreak job runs with `-c daybreak=false`.
+Only an organization's managed Codex config can override that.
 
 Things that will bite you if you don't know them — all enforced by the server:
 

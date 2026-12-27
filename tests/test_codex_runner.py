@@ -365,6 +365,14 @@ class TestClassifyFailure:
                 1,
             )
 
+    def test_a_retired_model_codex_rejects_names_its_replacement(self):
+        # validate() lets a slug the catalog lists through, and a stale
+        # `model_catalog_json` can still list a retired one.
+        with pytest.raises(CodexError, match="gpt-6-sol"):
+            _classify_failure("", (
+                "The 'gpt-daybreak-blue-latest' model is not supported when "
+                "using Codex with a ChatGPT account."), 1)
+
     def test_unknown_failure_is_generic(self):
         with pytest.raises(CodexError, match="exit 3"):
             _classify_failure("something else broke", "", 3)

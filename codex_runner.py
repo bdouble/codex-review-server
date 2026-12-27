@@ -219,10 +219,15 @@ def _match_failure(text: str) -> tuple[type[CodexError], str] | None:
         )
 
     if "not supported when using codex with a chatgpt account" in lowered:
+        # A retired slug gets here when a stale catalog still lists it.
+        replacement = next(
+            (f" {hint}" for slug, hint in models.DEPRECATED_MODELS.items()
+             if f"'{slug}'" in lowered), ""
+        )
         return CodexError, (
             "Codex rejected the model. This usually means the slug is "
             "deprecated or unavailable on your plan, or newer than your "
-            "codex CLI (run `codex update`)."
+            f"codex CLI (run `codex update`).{replacement}"
         )
 
     return None

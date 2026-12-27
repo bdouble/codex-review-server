@@ -150,7 +150,11 @@ before assuming.
   and runs a covered one under Daybreak even if the job reports none. So
   `build_command` passes `-c daybreak=false` whenever it requests no program.
   Don't replace `--cyber-access-program` with `-c daybreak=true`: the flag names
-  Blue explicitly, and the boolean leaves the choice of program to codex.
+  Blue explicitly, and the boolean leaves the choice of program to codex. Nor
+  replace `-c daybreak=false` with `--cyber-access-program standard`: codex
+  sends the flag without checking that the provider and model take a program.
+  The cost is that an organization's managed config, which outranks `-c`, can
+  still turn Daybreak on.
 - **The rollout records the request, not the grant.** Nothing in `--json`
   echoes the program; the rollout's `turn_context.cyber_access_program` is the
   only record, so verification reads it (exec gives only the thread id, so the
