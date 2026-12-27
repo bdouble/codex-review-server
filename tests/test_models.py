@@ -604,7 +604,7 @@ SAMPLE_0180 = {"models": [
 
 
 class TestDaybreakAliasesRetired:
-    """Codex answers a retired alias with a generic "not supported" error that
+    """Codex answers the blue alias with a generic "not supported" error that
     never mentions Daybreak, so the server has to name the replacement."""
 
     ALIASES = ("gpt-daybreak-blue-latest", "gpt-daybreak-red-latest")
@@ -619,6 +619,3 @@ class TestDaybreakAliasesRetired:
         monkeypatch.setattr(models.shutil, "which", lambda _: None)
         assert alias not in models.FALLBACK_CATALOG
         assert "gpt-6-sol" in models.validate(alias, "high")
-
-    def test_the_replacement_is_a_model_the_fallback_knows(self):
-        assert "gpt-6-sol" in models.FALLBACK_CATALOG

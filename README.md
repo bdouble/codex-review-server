@@ -314,7 +314,7 @@ a restart.
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `CODEX_MODEL` | `gpt-6.2-sol` | Default model slug |
-| `CODEX_PREFER_DAYBREAK` | `true` | Run any model under Daybreak Blue when the account's live catalog offers it for that model. `false` runs new jobs with standard safeguards, whatever codex's own `daybreak` setting says |
+| `CODEX_PREFER_DAYBREAK` | `true` | Run any model under Daybreak Blue when the account's live catalog offers it for that model |
 | `CODEX_EFFORT` | `high` | Default reasoning effort |
 | `CODEX_TIMEOUT` | `4500` | Per-job timeout, seconds |
 | `CODEX_FOCUS` | `all` | Review focus: `bugs`, `security`, `performance`, `all` |

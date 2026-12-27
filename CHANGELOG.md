@@ -19,9 +19,10 @@ still works.
 ### Removed
 
 - **Both Daybreak aliases.** The server rejects them up front and names
-  `gpt-6-sol`; codex itself only says the model is not supported. If your
-  `.env` pins `CODEX_MODEL` to one, change it, or every job is rejected. To
-  follow up on a job that ran on one, pass `model="gpt-6-sol"`.
+  `gpt-6-sol`; codex's own error for the blue one only says the model is not
+  supported. If your `.env` pins `CODEX_MODEL` to one, change it, or every new
+  job that doesn't pass `model` is rejected. To follow up on a job that ran on
+  one, pass `model="gpt-6-sol"`.
 
 ### Fixed
 

@@ -76,9 +76,6 @@ Constraints that are enforced, not advisory:
   where the account has it. Where it doesn't, route security work to
   `gpt-6.2-sol` instead: `gpt-6-sol` without Daybreak is just an older model.
 - **Always use the full slug.** Bare `gpt-5.6` fails under ChatGPT auth.
-- **`gpt-daybreak-blue-latest` and `gpt-daybreak-red-latest` are retired.** The
-  server rejects them. Use `gpt-6-sol`; to follow up on a job that ran on one,
-  pass `model="gpt-6-sol"`.
 
 Call `codex_models` for the live catalog when unsure — it reflects the account,
 not this document.

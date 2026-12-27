@@ -304,15 +304,16 @@ def build_command(
     if schema_file:
         cmd += ["--output-schema", schema_file]
 
-    # Per turn, on resume too: a resumed turn without it runs as `standard`
-    # even when the thread's earlier turns ran under Daybreak.
+    # Per turn, on resume too: the flag does not carry over from the thread's
+    # earlier turns.
     if cyber_access_program:
         cmd += ["--cyber-access-program", cyber_access_program]
     else:
         # `/daybreak` in the interactive CLI saves `daybreak = true` as the
-        # config.toml default. Left to apply here, it would put jobs under
-        # Daybreak that report none, and codex refuses to start a model that
-        # Daybreak does not cover, our default included.
+        # config.toml default, and a thread started under it keeps it on
+        # resume. Left to apply here, it would put jobs under Daybreak that
+        # report none, and codex refuses to start a model that Daybreak does
+        # not cover, our default included.
         cmd += ["-c", "daybreak=false"]
 
     # Read the prompt from stdin rather than argv.

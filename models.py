@@ -107,12 +107,13 @@ DEPRECATED_MODELS = {
     "gpt-5.5": "Retired from the ChatGPT-account catalog. Use gpt-6.1-terra.",
     "gpt-daybreak-blue-latest": (
         "OpenAI retired this alias on 2026-12-18. Use gpt-6-sol, which runs "
-        "under Daybreak Blue where the account has it."
+        "under Daybreak Blue where the account has it, unless "
+        "CODEX_PREFER_DAYBREAK=false."
     ),
     "gpt-daybreak-red-latest": (
-        "OpenAI retired this alias on 2026-12-18. This server never requests "
-        "Daybreak Red; gpt-6-sol runs under Daybreak Blue where the account "
-        "has it."
+        "OpenAI retired this alias on 2026-12-18, and this server never "
+        "requests Daybreak Red. gpt-6-sol runs under Daybreak Blue where the "
+        "account has it, unless CODEX_PREFER_DAYBREAK=false."
     ),
 }
 

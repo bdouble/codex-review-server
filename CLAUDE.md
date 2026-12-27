@@ -113,12 +113,12 @@ before assuming.
   `--sandbox`, `--color`, and `-C/--cd`. Sandbox on a resume must go through
   `-c sandbox_mode="..."`.
 - **`-c` values are parsed as TOML**, so strings need quotes:
-  `-c model_reasoning_effort='"xhigh"'`. The help text calls `-c` deprecated,
-  but it still works. 0.180.0 has `--effort` on `exec` and `exec resume`, and
-  prints a deprecation warning to stderr for `-c model_reasoning_effort`. The
-  server keeps `-c` because 0.177.4 rejects `--effort` (0.178 and 0.179 were
-  not checked). A resume's sandbox still has no flag. Re-check both on each
-  upgrade.
+  `-c model_reasoning_effort='"xhigh"'`. An unknown key fails the run (codex-cli
+  0.175+; older ones ignore it), so check a new key against the CLI first. The
+  help text calls `-c` deprecated, and `-c model_reasoning_effort` warns on
+  stderr, but both still work. The server keeps it over `--effort` because
+  older CLIs reject that flag. A resume's sandbox has no flag. Re-check both on
+  each upgrade.
 - **Daybreak needs codex-cli ≥ 0.167** for `--cyber-access-program`. An
   older CLI rejects the argv with exit 2, so the server probes
   `codex exec --help` once per binary (`supports_cyber_access_program`) and
@@ -138,11 +138,11 @@ before assuming.
   `available_access_programs.cyber` lists the programs each model allows on
   this account. `exec` and `exec resume` both take
   `--cyber-access-program daybreak_blue` (marked experimental). It applies to
-  that turn only: a resume without it runs as `standard`. A resume also needs
-  `--model`, or it runs on config.toml's default model rather than the
-  thread's. `-c cyber_access_program=...` is still silently ignored. Never
-  route Daybreak Red automatically: it is a separate, offensive-security
-  approval.
+  that turn only: a resume without it runs as `standard`, unless codex's own
+  `daybreak` setting is on (next item). A resume also needs `--model`, or it
+  runs on config.toml's default model rather than the thread's. There is no
+  `-c cyber_access_program` key. Never route Daybreak Red automatically: it is a
+  separate, offensive-security approval.
 - **Codex's own `daybreak` setting must not reach our jobs.** `/daybreak` in
   the TUI saves `daybreak = true` to `config.toml`, and a thread started under
   it keeps it on resume. With it on, codex exits 1 before the turn on a model
@@ -160,14 +160,17 @@ before assuming.
   turn with exit 1. The catalog is not an exact predictor either: on 0.167.0 the
   alternate home's catalog lists only `standard` for `gpt-6-sol`, yet a
   Daybreak request there succeeded. After a CLI upgrade, run a real Daybreak
-  job and confirm its `cyber_access_program` check passes.
+  job and confirm its `cyber_access_program` check passes. Nothing checks a job
+  that requests no program, so also confirm that `gpt-6-sol` with
+  `daybreak = true` in a config file and `-c daybreak=false` records `standard`.
 - **The live catalog outranks `DEPRECATED_MODELS`.** Check it first. A slug the
   account can use must never be blocked by a constant in this repo — that is
   the bug that made `gpt-5.3-codex-spark` unreachable while the CLI listed it.
 - **Bare `gpt-5.6` fails under ChatGPT auth** — full slugs only.
 - **`gpt-5.3-codex` / `gpt-5.2` / `gpt-5.4*` / `gpt-5.3-codex-spark` /
-  `gpt-5.5` and the `gpt-daybreak-{blue,red}-latest` aliases are gone**: an
-  HTTP 400, or "not supported when using Codex with a ChatGPT account".
+  `gpt-5.5` / `gpt-daybreak-blue-latest` are gone**: an HTTP 400, or "not
+  supported when using Codex with a ChatGPT account". OpenAI retired
+  `gpt-daybreak-red-latest` too; its error was never seen here.
 - **`--json` emits config warnings as `item.completed` items of type
   `error`** (e.g. "Codex is ignoring N unrecognized configuration settings")
   on successful runs. They are not failures.
