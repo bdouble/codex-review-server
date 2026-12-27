@@ -157,7 +157,7 @@ def _daybreak_program(model: str) -> str | None:
 
 
 _OLD_CLI_WARNING = (
-    "Running without Daybreak: this codex CLI is older than 0.167 and cannot "
+    "Running without Daybreak: this codex CLI is older than 0.161 and cannot "
     "request a cyber program. Run `codex update` to get Daybreak back."
 )
 

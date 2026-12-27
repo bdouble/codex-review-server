@@ -548,8 +548,7 @@ class TestDaybreakProgram:
         assert status["cyber_access_program"] == "daybreak_blue"
 
     def test_default_gpt6_2_sol_requests_no_program(self, project, daybreak_account):
-        # Daybreak on 6.2 Sol needs Daybreak Red, so its catalog lists only
-        # `standard`.
+        # The catalog offers no Daybreak on 6.2 Sol: it lists only `standard`.
         assert _call(codex_delegate, task="do x", project_dir=project)[
             "cyber_access_program"] is None
 
@@ -682,7 +681,7 @@ class TestDaybreakProgram:
     def test_old_cli_runs_without_daybreak_and_says_so(
         self, project, daybreak_account, monkeypatch
     ):
-        # A pre-0.167 CLI rejects --cyber-access-program outright, which would
+        # An older CLI rejects --cyber-access-program outright, which would
         # fail jobs that run fine without it.
         monkeypatch.setattr(server_module, "supports_cyber_access_program",
                             lambda: False)

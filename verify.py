@@ -4,8 +4,8 @@ Codex saying "done" is a claim, not a result. Both of the reference
 implementations for this pattern either trust the model's self-report or
 mandate verification in prose and never enforce it. This module checks the
 claim against the repository: what git says actually changed, and whether the
-project's own test command still passes. For a Daybreak job it also checks,
-from codex's own rollout, that codex really sent the cyber program.
+project's own test command still passes. It also checks, from codex's own
+rollout, that the job ran under the cyber program it requested, or none.
 
 Every check is grounded in observable state, never in Codex's narration.
 """
@@ -327,7 +327,8 @@ def applied_cyber_program(rollout_path: str | None) -> str | None:
     if not rollout_path:
         raise OSError("codex's rollout for this thread was not found")
     applied = None
-    with open(rollout_path) as handle:
+    # The rollout holds whatever the turn's tools printed, so tolerate bad bytes.
+    with open(rollout_path, encoding="utf-8", errors="replace") as handle:
         for line in handle:
             if '"turn_context"' not in line:
                 continue
@@ -369,6 +370,32 @@ def _cyber_program_check(expected: str, rollout_path: str | None) -> dict:
             f"{applied or 'no program'}, so the job ran without it. "
             f"`codex exec --cyber-access-program` may have changed; see "
             f"CLAUDE.md."
+        ),
+    }
+
+
+def _unrequested_program_check(rollout_path: str | None) -> dict | None:
+    """Warn when a job that requested no cyber program ran under one.
+
+    The runner turns codex's own `daybreak` setting off for these jobs, but an
+    organization's managed config outranks that. A warning rather than a
+    failure, because the work itself is sound and such an organization would
+    otherwise fail every job. A missing rollout, or one that records no
+    program, says nothing either way, so there is nothing to report.
+    """
+    try:
+        applied = applied_cyber_program(rollout_path)
+    except OSError:
+        return None
+    if applied in (None, "standard"):
+        return None
+    return {
+        "name": "cyber_access_program",
+        "status": "warn",
+        "detail": (
+            f"This job requested no cyber program, but codex's rollout records "
+            f"{applied}, so it ran under that. A managed codex config can "
+            f"force it."
         ),
     }
 
@@ -489,6 +516,8 @@ def verify(
 
     if cyber_access_program:
         checks.append(_cyber_program_check(cyber_access_program, rollout_path))
+    elif unrequested := _unrequested_program_check(rollout_path):
+        checks.append(unrequested)
 
     if verify_command:
         outcome = run_verify_command(verify_command, project_dir, verify_timeout)

@@ -92,7 +92,7 @@ claude mcp add --scope user codex-delegate -- $(pwd)/.venv/bin/python3 $(pwd)/se
 - **`codex exec` only, never `codex app-server`.** The app-server protocol is
   experimental and versioned. `exec` is stable and supports `--output-schema`
   despite the published config reference claiming otherwise. Daybreak used to
-  need app-server; since 0.167 `exec --cyber-access-program` requests it per
+  need app-server; since 0.161 `exec --cyber-access-program` requests it per
   turn, and the worker verifies from the rollout that codex sent it.
 - **Prompts go over stdin (`-`), never argv.** Task text routinely contains
   backticks and `$()`. No shell is invoked for codex.
@@ -113,16 +113,17 @@ before assuming.
   `--sandbox`, `--color`, and `-C/--cd`. Sandbox on a resume must go through
   `-c sandbox_mode="..."`.
 - **`-c` values are parsed as TOML**, so strings need quotes:
-  `-c model_reasoning_effort='"xhigh"'`. An unknown key fails the run (codex-cli
+  `-c sandbox_mode='"read-only"'`. An unknown key fails the run (codex-cli
   0.175+; older ones ignore it), so check a new key against the CLI first. The
-  help text calls `-c` deprecated, and `-c model_reasoning_effort` warns on
-  stderr, but both still work. The server keeps it over `--effort` because
-  older CLIs reject that flag. A resume's sandbox has no flag. Re-check both on
-  each upgrade.
-- **Daybreak needs codex-cli ≥ 0.167** for `--cyber-access-program`. An
-  older CLI rejects the argv with exit 2, so the server probes
-  `codex exec --help` once per binary (`supports_cyber_access_program`) and
-  runs jobs without Daybreak there, with a launch `warning`. The request keeps
+  help text calls `-c` deprecated, but it still works, and a resume's sandbox
+  has no flag. Re-check both on each upgrade.
+- **Effort goes through `--effort` where the CLI has it** (0.180+), else
+  `-c model_reasoning_effort`, which 0.180 warns about. Older CLIs reject the
+  flag, so `_exec_help` probes `codex exec --help` once per binary.
+- **Daybreak needs codex-cli ≥ 0.161** for `--cyber-access-program` (from
+  codex's source; run live here from 0.167). An older CLI rejects the argv with
+  exit 2, so the server checks the same probe (`supports_cyber_access_program`)
+  and runs jobs without Daybreak there, with a launch `warning`. The request keeps
   `wanted_cyber_access_program`, so follow-ups regain Daybreak after
   `codex update`. GPT-6.1 Sol needs ≥ 0.159, and GPT-6 Sol and Luna ≥ 0.156:
   older CLIs don't list them. GPT-6.2 Sol and Astra are listed from
@@ -136,7 +137,9 @@ before assuming.
   is per-account.
 - **Daybreak is an access program, requested per turn.** The catalog's
   `available_access_programs.cyber` lists the programs each model allows on
-  this account. `exec` and `exec resume` both take
+  this account, and `daybreak_availability` beside it says why one is missing:
+  `enrollment_required` is the account, `unavailable_for_model` the model.
+  `exec` and `exec resume` both take
   `--cyber-access-program daybreak_blue` (marked experimental). It applies to
   that turn only: a resume without it runs as `standard`, unless codex's own
   `daybreak` setting is on (next item). A resume also needs `--model`, or it
@@ -154,7 +157,7 @@ before assuming.
   replace `-c daybreak=false` with `--cyber-access-program standard`: codex
   sends the flag without checking that the provider and model take a program.
   The cost is that an organization's managed config, which outranks `-c`, can
-  still turn Daybreak on.
+  still turn Daybreak on; verification then adds a `warn`.
 - **The rollout records the request, not the grant.** Nothing in `--json`
   echoes the program; the rollout's `turn_context.cyber_access_program` is the
   only record, so verification reads it (exec gives only the thread id, so the
@@ -164,9 +167,7 @@ before assuming.
   turn with exit 1. The catalog is not an exact predictor either: on 0.167.0 the
   alternate home's catalog lists only `standard` for `gpt-6-sol`, yet a
   Daybreak request there succeeded. After a CLI upgrade, run a real Daybreak
-  job and confirm its `cyber_access_program` check passes. Nothing checks a job
-  that requests no program, so also confirm that `gpt-6-sol` with
-  `daybreak = true` in a config file and `-c daybreak=false` records `standard`.
+  job and confirm its `cyber_access_program` check passes.
 - **The live catalog outranks `DEPRECATED_MODELS`.** Check it first. A slug the
   account can use must never be blocked by a constant in this repo — that is
   the bug that made `gpt-5.3-codex-spark` unreachable while the CLI listed it.

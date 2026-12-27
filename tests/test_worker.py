@@ -52,6 +52,8 @@ def test_plain_job_requests_no_program(tmp_path, runners):
     worker.run(_job(tmp_path, cyber_access_program=None))
     assert runners["exec"]["cyber_access_program"] is None
     assert runners["verify"]["cyber_access_program"] is None
+    # Still read, to catch a program the job never asked for.
+    assert runners["verify"]["rollout_path"] == "/rollout.jsonl"
 
 
 def test_daybreak_job_requests_its_program_and_is_verified(tmp_path, runners):

@@ -5,6 +5,34 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.10.0] — 2026-12-27
+
+**Follow-ups from the 2.9.1 review.** Verified live on codex-cli 0.180.0.
+
+### Added
+
+- **A job that ran under a Daybreak program it never requested now says so.**
+  Verification reads codex's rollout for every job, and adds a
+  `cyber_access_program` check with status `warn` when it records one. Only an
+  organization's managed codex config is known to cause this. The job is not
+  failed.
+
+### Changed
+
+- **Effort is passed as `--effort` where the CLI has it** (0.180 and newer).
+  0.180 deprecated the config key the server used, and dropping it would have
+  failed every job. Older CLIs still get the key.
+- The plugin listing no longer describes a "GPT-5.6 model class", and
+  `/codex:follow-up` shows the `--model` and `--effort` options it already took.
+
+### Fixed
+
+- **Daybreak needs codex-cli 0.161, not 0.167.** The docs and two messages gave
+  the wrong minimum. The server checks the CLI itself, so jobs were unaffected.
+- **The docs no longer say Daybreak Red approval would bring Daybreak to the
+  GPT-6.1 to 6.3 models and `gpt-6-astra`.** The catalog marks it unavailable for
+  those models, not for the account.
+
 ## [2.9.1] — 2026-12-27
 
 **The retired Daybreak aliases, and codex-cli 0.180.0 compatibility.** OpenAI

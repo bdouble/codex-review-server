@@ -77,14 +77,14 @@ mainline Daybreak Blue model), the Luna models and the GPT-5.6 models. The flag
 is experimental, so the job's verification reads codex's own record of the
 turn and fails if the program was not sent.
 
-The GPT-6.3, GPT-6.2 and GPT-6.1 models and `gpt-6-astra` get Daybreak only with Daybreak
-Red approval, so their catalog entries list just the standard program, and
-they run without it. Each job reports `cyber_access_program`, so you can see
+The GPT-6.3, GPT-6.2 and GPT-6.1 models and `gpt-6-astra` run without it: the
+catalog lists just the standard program for them, and marks Daybreak as
+unavailable for the model rather than for the account. Each job reports `cyber_access_program`, so you can see
 whether Daybreak was requested. `CODEX_PREFER_DAYBREAK=false` turns all of this off
 for new jobs; a follow-up keeps its thread's model and Daybreak setting unless
 you pass `model`.
 
-Daybreak needs **codex-cli 0.167 or newer**, the first with
+Daybreak needs **codex-cli 0.161 or newer**, the first with
 `--cyber-access-program`. On an older CLI the server runs jobs without
 Daybreak, and the launch response's `warning` says to run `codex update`.
 A thread that ran without it gets it back on its next follow-up after the
@@ -94,7 +94,8 @@ Codex's own `daybreak` setting does not affect jobs. `/daybreak` in the
 interactive CLI saves `daybreak = true` to `config.toml`, and codex then
 refuses to start any model Daybreak doesn't cover, the default `gpt-6.2-sol`
 included. So a job that isn't a Daybreak job runs with `-c daybreak=false`.
-Only an organization's managed Codex config can override that.
+Only an organization's managed Codex config can override that, and the job's
+verification then warns.
 
 Things that will bite you if you don't know them — all enforced by the server:
 
@@ -156,6 +157,7 @@ compares the repo against a snapshot taken before the run:
 | `verify_command` | you passed one | `fail` on a non-zero exit — the real one, from your own tests |
 | `git_tracking` | not a git repo | `skip` — nothing could be inspected, so `verified` comes back `null` rather than `true` |
 | `cyber_access_program` | Daybreak job (`cyber_access_program` set) | `fail` if codex's rollout shows the turn ran without the program; `skip` if the rollout could not be read |
+| `cyber_access_program` | any other job, only if the rollout records a Daybreak program | `warn` — the job ran under a program it didn't request |
 
 `verified` has three states, because "clean" and "unchecked" are different
 claims and a boolean cannot tell them apart:
@@ -437,7 +439,7 @@ server.py ──► jobs/<id>.json          (job record; atomic writes)
     │
     ├─► worker.py (detached, reparented to init)
     │       │
-    │       ├─► codex exec --model gpt-6.2-sol -c model_reasoning_effort="high"
+    │       ├─► codex exec --model gpt-6.2-sol --effort high
     │       │     --sandbox read-only --json -o <out>    (runs IN your repo)
     │       │     --cyber-access-program daybreak_blue    (Daybreak jobs)
     │       │     -c daybreak=false                       (all other jobs)
@@ -455,7 +457,7 @@ Notes on the implementation, since they're the non-obvious parts:
   experimental and versioned; OpenAI's own plugin carries compatibility shims
   for its drift. `exec` is the stable public interface and — verified,
   contrary to its docs — supports `--output-schema` for structured output.
-  Since 0.167 it also requests a cyber program per turn. Verification then
+  Since 0.161 it also requests a cyber program per turn. Verification then
   checks codex's rollout, because the event stream never confirms the program
   was sent.
 - **The prompt goes over stdin, never argv.** Task text routinely contains
