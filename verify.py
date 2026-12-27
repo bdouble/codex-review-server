@@ -354,9 +354,13 @@ def applied_cyber_program(
                 entry = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            if entry.get("type") == "turn_context" and not _logged_before(entry, since):
-                turn = entry.get("payload") or {}
-    if turn is None:
+            if (
+                isinstance(entry, dict)
+                and entry.get("type") == "turn_context"
+                and not _logged_before(entry, since)
+            ):
+                turn = entry.get("payload")
+    if not isinstance(turn, dict):
         raise OSError("codex logged no turn for this job")
     return turn.get("cyber_access_program")
 
@@ -441,6 +445,13 @@ def verify(
     since some write-mode tasks legitimately conclude no change is needed.
     """
     checks = []
+
+    # Read before the slower git checks. Codex lets one process at a time write
+    # a thread, but once it exits another follow-up can log a turn there.
+    if cyber_access_program:
+        cyber_check = _cyber_program_check(cyber_access_program, rollout_path, since)
+    else:
+        cyber_check = _unrequested_program_check(rollout_path, since)
 
     if not before.get("is_repo"):
         checks.append({
@@ -538,11 +549,8 @@ def verify(
                     "detail": "No files changed, as expected for a read-only task.",
                 })
 
-    if cyber_access_program:
-        checks.append(
-            _cyber_program_check(cyber_access_program, rollout_path, since))
-    elif unrequested := _unrequested_program_check(rollout_path, since):
-        checks.append(unrequested)
+    if cyber_check:
+        checks.append(cyber_check)
 
     if verify_command:
         outcome = run_verify_command(verify_command, project_dir, verify_timeout)

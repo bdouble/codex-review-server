@@ -431,6 +431,39 @@ class TestCyberAccessProgramCheck:
         assert statuses(logged_at + 60) == ([status] if status else [])
         assert statuses(logged_at) == (["pass"] if requested else ["warn"])
 
+    def test_the_rollout_is_read_before_the_git_checks(
+        self, repo, tmp_path, monkeypatch
+    ):
+        # Once codex exits, another follow-up can resume the thread and log its
+        # own turn while git is still being inspected.
+        path = self._rollout(tmp_path, "standard")
+        before = verify.snapshot(str(repo))
+        real_git = verify._git
+
+        def slow_git(args, cwd):
+            self._rollout(tmp_path, "standard", "daybreak_blue")
+            return real_git(args, cwd)
+
+        monkeypatch.setattr(verify, "_git", slow_git)
+        report = verify.verify(str(repo), before, write=False, rollout_path=path)
+        assert report["warnings"] == []
+
+    @pytest.mark.parametrize("line", [
+        '["turn_context"]',
+        '{"type": "turn_context", "payload": "daybreak_blue"}',
+        '{"type": "turn_context"}',
+    ])
+    def test_an_unexpected_record_does_not_break_verification(
+        self, repo, tmp_path, line
+    ):
+        path = tmp_path / "rollout.jsonl"
+        path.write_text(line + "\n")
+        report, checks = self._checks_without_a_program(repo, str(path))
+        assert checks == []
+        assert report["verified"] is True
+        _, check = self._check(repo, str(path))
+        assert check["status"] == "skip"
+
     def test_undecodable_bytes_do_not_break_verification(self, repo, tmp_path):
         # Every job's rollout is read now, so one bad byte must not cost a
         # plain job its whole verification.

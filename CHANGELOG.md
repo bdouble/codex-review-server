@@ -13,9 +13,10 @@ live on codex-cli 0.180.0 and 0.177.4.
 ### Added
 
 - **A job for which codex sent a Daybreak program it never requested now says
-  so.** Verification reads codex's rollout for every job that finishes, and adds
-  a `cyber_access_program` check with status `warn` when it records one. Only a
-  legacy `managed_config.toml` is known to cause this. The job is not failed.
+  so.** Verification reads codex's rollout for every completed or timed-out job,
+  and adds a `cyber_access_program` check with status `warn` when it records
+  one. Only a legacy `managed_config.toml` is known to cause this. The job is
+  not failed.
 
 ### Changed
 
