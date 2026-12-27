@@ -68,16 +68,14 @@ Constraints that are enforced, not advisory:
 - **Don't pick `persistent` yourself.** Only `gpt-6.3-astra` offers it, for
   long-running tasks. Use it only when the user asks, and warn that the job
   still stops at `CODEX_TIMEOUT`.
-- **The 6.2 models are strong at low effort**, as are 6.1 Sol and Terra, 5.6
-  Sol and `gpt-daybreak-blue-latest`. Start lower than instinct suggests;
-  their own default is `low` (`medium` for `gpt-6.3-astra`), and
-  `codex_models` lists each model's.
+- **The 6.2 models are strong at low effort**, as are 6.1 Sol and Terra and
+  5.6 Sol. Start lower than instinct suggests; their own default is `low`
+  (`medium` for `gpt-6.3-astra`), and `codex_models` lists each model's.
 - **Daybreak Blue is access-gated.** It exists only on approved accounts. In
   `codex_models`, `gpt-6-sol`'s `cyber_access_programs` lists `daybreak_blue`
   where the account has it. Where it doesn't, route security work to
   `gpt-6.2-sol` instead: `gpt-6-sol` without Daybreak is just an older model.
-- **Always use the full slug.** Bare `gpt-5.6` fails under ChatGPT auth, and
-  the Daybreak slug really does end in `-latest`.
+- **Always use the full slug.** Bare `gpt-5.6` fails under ChatGPT auth.
 
 Call `codex_models` for the live catalog when unsure — it reflects the account,
 not this document.

@@ -63,7 +63,6 @@ Durable capability tiers rather than a version list:
 | `gpt-6.1-sol` / `gpt-6-astra` | Previous generation of Sol and Astra. | low → xhigh, `max`, `ultra` |
 | `gpt-6-sol` | Older workhorse, and the Daybreak Blue model for defensive security work on approved accounts. | low → xhigh, `max`, `ultra` |
 | `gpt-6-luna` | Fast and affordable, for easier tasks. | low → xhigh, `max` |
-| `gpt-daybreak-blue-latest` | `gpt-5.6-sol` under the Daybreak Blue cyber program. Access-gated. | low → xhigh, `max`, `ultra` |
 | `gpt-5.6-sol` / `gpt-5.6-terra` | Legacy. | low → xhigh, `max`, `ultra` |
 | `gpt-5.6-luna` | Legacy, fast. | low → xhigh, `max` |
 
@@ -91,6 +90,12 @@ Daybreak, and the launch response's `warning` says to run `codex update`.
 A thread that ran without it gets it back on its next follow-up after the
 update.
 
+Codex's own `daybreak` setting does not affect jobs. `/daybreak` in the
+interactive CLI saves `daybreak = true` to `config.toml`, and codex then
+refuses to start any model Daybreak doesn't cover, the default `gpt-6.2-sol`
+included. So a job that isn't a Daybreak job runs with `-c daybreak=false`.
+Only an organization's managed Codex config can override that.
+
 Things that will bite you if you don't know them — all enforced by the server:
 
 - **Effort validity is per-model.** Luna (5.6 and 6) has no `ultra`. An
@@ -101,11 +106,17 @@ Things that will bite you if you don't know them — all enforced by the server:
 - **Most Sol, Astra and Terra models default to `low`** in the catalog and are
   strong there, the 6.2 models included. Start lower than you'd think;
   `codex_models` lists each model's default.
-- **Daybreak Blue is access-gated.** It appears in the catalog only on accounts
-  approved for it, so it is normal for `codex_models` not to list it.
+- **Daybreak Blue is access-gated.** `codex_models` lists `daybreak_blue` under
+  a model's `cyber_access_programs` only on accounts approved for it, so it is
+  normal not to see it.
 - **Use the full slug.** Bare `gpt-5.6` does not resolve under ChatGPT auth.
 - **`gpt-5.3-codex`, `gpt-5.2`, the `gpt-5.4` family, `gpt-5.3-codex-spark` and
   `gpt-5.5` are gone** for ChatGPT accounts. Rejected with a pointer to a live model.
+- **The `gpt-daybreak-blue-latest` and `gpt-daybreak-red-latest` aliases are
+  gone.** OpenAI retired them on 2026-12-18; Daybreak access itself is
+  unchanged. Rejected with a pointer to `gpt-6-sol`, so change `CODEX_MODEL` if
+  your `.env` pins one. To follow up on a job that ran on one, pass
+  `model="gpt-6-sol"`.
 
 The catalog is read live from the Codex CLI (`codex_models`), so a model
 released after this server was written works without a code change. That isn't
@@ -428,7 +439,8 @@ server.py ──► jobs/<id>.json          (job record; atomic writes)
     │       │
     │       ├─► codex exec --model gpt-6.2-sol -c model_reasoning_effort="high"
     │       │     --sandbox read-only --json -o <out>    (runs IN your repo)
-    │       │     [--cyber-access-program daybreak_blue]  (Daybreak jobs)
+    │       │     --cyber-access-program daybreak_blue    (Daybreak jobs)
+    │       │     -c daybreak=false                       (all other jobs)
     │       │        │ streams JSONL events → phase, thread_id, token usage
     │       │        ▼
     │       └─► verify.py  ──► git snapshot diff + your verify_command

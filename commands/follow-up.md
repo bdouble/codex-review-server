@@ -28,7 +28,9 @@ The rest is the follow-up task. If the user didn't name a job, call
 
 **2. Launch** `codex_follow_up(job_id, task, write=...)`. It inherits the
 original job's model, effort, and project. Override with `--model`/`--effort`
-only when the follow-up is meaningfully harder or easier than the first turn.
+only when the follow-up is meaningfully harder or easier than the first turn,
+or when the launch is rejected because OpenAI has since retired the job's model:
+then pass the replacement the error names.
 
 A follow-up that fixes something needs `--write`; the original job's write
 setting does not carry over, because "investigate" and "now fix it" are

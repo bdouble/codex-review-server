@@ -120,6 +120,24 @@ class TestBuildCommand:
         cmd = build_command("gpt-6.1-sol", "high", "read-only", "/tmp/o.txt")
         assert "--cyber-access-program" not in cmd
 
+    @pytest.mark.parametrize("thread_id", [None, "abc-123"])
+    def test_daybreak_is_turned_off_without_a_program(self, thread_id):
+        # Verified live on codex-cli 0.180.0: with `daybreak=true` in effect,
+        # gpt-6.2-sol exits 1 before the turn starts, and a resumed thread
+        # keeps its saved choice. `daybreak=false` overrides both.
+        cmd = build_command(
+            "gpt-6.2-sol", "high", "read-only", "/tmp/o.txt",
+            resume_thread_id=thread_id,
+        )
+        assert cmd[cmd.index("daybreak=false") - 1] == "-c"
+
+    def test_daybreak_is_not_turned_off_for_a_daybreak_job(self):
+        cmd = build_command(
+            "gpt-6-sol", "high", "read-only", "/tmp/o.txt",
+            cyber_access_program="daybreak_blue",
+        )
+        assert "daybreak=false" not in cmd
+
 
 class TestFindRollout:
     @pytest.fixture
@@ -346,6 +364,14 @@ class TestClassifyFailure:
                 "",
                 1,
             )
+
+    def test_a_retired_model_codex_rejects_names_its_replacement(self):
+        # validate() lets a slug the catalog lists through, and a stale
+        # `model_catalog_json` can still list a retired one.
+        with pytest.raises(CodexError, match="gpt-6-sol"):
+            _classify_failure("", (
+                "The 'gpt-daybreak-blue-latest' model is not supported when "
+                "using Codex with a ChatGPT account."), 1)
 
     def test_unknown_failure_is_generic(self):
         with pytest.raises(CodexError, match="exit 3"):

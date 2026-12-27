@@ -11,8 +11,8 @@
     {
       "name": "codex-delegate",
       "source": "./",
-      "description": "Use Claude Code as a multi-agent orchestrator with Codex as a delegate. Any task \u2014 engineering, research, writing \u2014 runs as a background job you can monitor, resume, and verify. Supports GPT-6.3 Astra, GPT-6.2 Sol/Astra, GPT-6.1 Terra, GPT-6 Sol/Luna, Daybreak Blue, and GPT-5.6 at any effort the live catalog offers.",
-      "version": "2.9.0",
+      "description": "Use Claude Code as a multi-agent orchestrator with Codex as a delegate. Any task \u2014 engineering, research, writing \u2014 runs as a background job you can monitor, resume, and verify. Supports GPT-6.3 Astra, GPT-6.2 Sol/Astra, GPT-6.1 Terra, GPT-6 Sol/Luna, and GPT-5.6 at any effort the live catalog offers, with Daybreak Blue where the account has it.",
+      "version": "2.9.1",
       "author": {
         "name": "Brian Benitez",
         "email": "brian.f.benitez@gmail.com"

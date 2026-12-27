@@ -330,7 +330,6 @@ class TestLiveCatalogOutranksStaticTables:
 class TestFallbackCatalogMatches0154:
     def test_fallback_carries_the_current_generation(self):
         assert "gpt-6-astra" in models.FALLBACK_CATALOG
-        assert "gpt-daybreak-blue-latest" in models.FALLBACK_CATALOG
 
     def test_fallback_drops_the_retired_54_family(self):
         assert "gpt-5.4" not in models.FALLBACK_CATALOG
@@ -343,12 +342,11 @@ class TestFallbackCatalogMatches0154:
         overlap = set(models.FALLBACK_CATALOG) & set(models.DEPRECATED_MODELS)
         assert overlap == set(), f"contradictory entries: {sorted(overlap)}"
 
-    def test_astra_and_daybreak_validate_offline(self, monkeypatch):
+    def test_astra_validates_offline(self, monkeypatch):
         # With codex unreachable the fallback is all we have; the models the
         # user actually runs must still pass validation.
         monkeypatch.setattr(models.shutil, "which", lambda _: None)
         assert models.validate("gpt-6-astra", "ultra") is None
-        assert models.validate("gpt-daybreak-blue-latest", "ultra") is None
 
 
 class TestModelDescriptions:
@@ -356,24 +354,23 @@ class TestModelDescriptions:
 
     Routing advice that lives in this repo goes stale the moment OpenAI ships
     a model. The catalog already says what each one is for; passing it along
-    is how a caller learns that Daybreak Blue is the defensive-security model
-    without anyone editing a table here.
+    is how a caller learns that GPT-6 Luna is the fast, affordable one without
+    anyone editing a table here.
     """
 
     def test_description_is_parsed_from_the_live_catalog(self, monkeypatch):
         payload = {"models": [{
-            "slug": "gpt-daybreak-blue-latest",
-            "display_name": "Daybreak Blue",
-            "description": "Latest frontier agentic coding model for broad "
-                           "defensive cybersecurity work.",
-            "default_reasoning_level": "low",
+            "slug": "gpt-6-luna",
+            "display_name": "GPT-6-Luna",
+            "description": "Fast and affordable model for easier tasks.",
+            "default_reasoning_level": "medium",
             "supported_reasoning_levels": [{"effort": "low"}],
             "visibility": "list",
         }]}
         _stub_codex(monkeypatch, json.dumps(payload))
         described = models.describe()
-        assert "defensive cybersecurity" in (
-            described["models"]["gpt-daybreak-blue-latest"]["description"]
+        assert "Fast and affordable" in (
+            described["models"]["gpt-6-luna"]["description"]
         )
 
     def test_a_model_without_a_description_gets_an_empty_string(self, monkeypatch):
@@ -597,3 +594,28 @@ class TestCodex0177Catalog:
     def test_default_model_is_unchanged(self):
         assert config.DEFAULT_MODEL == "gpt-6.2-sol"
 
+
+# codex-cli 0.180.0, verified live on 2026-12-27: the same models as 0.177.4,
+# minus the Daybreak alias, which OpenAI retired on 2026-12-18.
+SAMPLE_0180 = {"models": [
+    entry for entry in SAMPLE_0177["models"]
+    if entry["slug"] != "gpt-daybreak-blue-latest"
+]}
+
+
+class TestDaybreakAliasesRetired:
+    """Codex answers the blue alias with a generic "not supported" error that
+    never mentions Daybreak, so the server has to name the replacement."""
+
+    ALIASES = ("gpt-daybreak-blue-latest", "gpt-daybreak-red-latest")
+
+    @pytest.mark.parametrize("alias", ALIASES)
+    def test_rejected_with_a_replacement(self, monkeypatch, alias):
+        _stub_codex(monkeypatch, json.dumps(SAMPLE_0180))
+        assert "gpt-6-sol" in models.validate(alias, "high")
+
+    @pytest.mark.parametrize("alias", ALIASES)
+    def test_rejected_offline_too(self, monkeypatch, alias):
+        monkeypatch.setattr(models.shutil, "which", lambda _: None)
+        assert alias not in models.FALLBACK_CATALOG
+        assert "gpt-6-sol" in models.validate(alias, "high")

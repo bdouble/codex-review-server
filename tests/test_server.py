@@ -501,8 +501,8 @@ def daybreak_account(monkeypatch):
         models, "_query_catalog",
         lambda codex_home=None: _live_catalog(
             "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-sol", "gpt-6-astra",
-            "gpt-6-sol", "gpt-5.6-sol", "gpt-daybreak-blue-latest",
-            daybreak=("gpt-6-sol", "gpt-5.6-sol", "gpt-daybreak-blue-latest"),
+            "gpt-6-sol", "gpt-5.6-sol",
+            daybreak=("gpt-6-sol", "gpt-5.6-sol"),
         ),
     )
 
@@ -510,9 +510,8 @@ def daybreak_account(monkeypatch):
 class TestDaybreakProgram:
     """A model runs under Daybreak Blue when the account's catalog offers it.
 
-    The model itself never changes. gpt-5.6-sol used to be swapped for
-    gpt-daybreak-blue-latest, the only way exec could reach Daybreak before
-    codex-cli 0.167 added --cyber-access-program.
+    The model itself never changes: Daybreak is a program requested for the
+    turn, not a slug.
     """
 
     def test_model_runs_as_itself_under_the_program(self, project, daybreak_account):
@@ -554,15 +553,30 @@ class TestDaybreakProgram:
         assert _call(codex_delegate, task="do x", project_dir=project)[
             "cyber_access_program"] is None
 
-    def test_the_daybreak_slug_requests_its_program_explicitly(
+    def test_the_retired_daybreak_alias_is_rejected_with_its_replacement(
         self, project, daybreak_account
     ):
-        # Its catalog entry lists daybreak_blue, so it is requested like any
-        # other model's and verified from the rollout.
         result = _call(
             codex_delegate, task="do x", project_dir=project,
             model="gpt-daybreak-blue-latest",
         )
+        assert result["error"] == "invalid_model"
+        assert "gpt-6-sol" in result["message"]
+
+    def test_a_thread_from_the_retired_alias_continues_on_its_replacement(
+        self, project, daybreak_account
+    ):
+        # A follow-up inherits its thread's model, so a job from before the
+        # retirement is refused until the caller names a live one.
+        job_id = self._finished_job(project, "gpt-6-sol")
+        jobs.update_job(job_id, model="gpt-daybreak-blue-latest")
+        refused = _call(codex_follow_up, job_id=job_id, task="more")
+        assert refused["error"] == "invalid_model"
+        assert "gpt-6-sol" in refused["message"]
+        result = _call(
+            codex_follow_up, job_id=job_id, task="more", model="gpt-6-sol"
+        )
+        assert result["model"] == "gpt-6-sol"
         assert result["cyber_access_program"] == "daybreak_blue"
 
     def test_gpt6_sol_on_an_unapproved_account_gets_no_program(

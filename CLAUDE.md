@@ -105,7 +105,7 @@ claude mcp add --scope user codex-delegate -- $(pwd)/.venv/bin/python3 $(pwd)/se
 
 ## Codex CLI Gotchas
 
-Re-verified against codex-cli 0.177.4 on 2026-12-14. These contradict parts of
+Re-verified against codex-cli 0.180.0 on 2026-12-27. These contradict parts of
 the published docs — trust the CLI, and re-verify with `codex exec --help`
 before assuming.
 
@@ -113,51 +113,68 @@ before assuming.
   `--sandbox`, `--color`, and `-C/--cd`. Sandbox on a resume must go through
   `-c sandbox_mode="..."`.
 - **`-c` values are parsed as TOML**, so strings need quotes:
-  `-c model_reasoning_effort='"xhigh"'`. The help text calls `-c` deprecated,
-  but it still works silently, and neither reasoning effort nor a resume's
-  sandbox has a dedicated flag. Re-check both on each upgrade.
+  `-c model_reasoning_effort='"xhigh"'`. An unknown key fails the run (codex-cli
+  0.175+; older ones ignore it), so check a new key against the CLI first. The
+  help text calls `-c` deprecated, and `-c model_reasoning_effort` warns on
+  stderr, but both still work. The server keeps it over `--effort` because
+  older CLIs reject that flag. A resume's sandbox has no flag. Re-check both on
+  each upgrade.
 - **Daybreak needs codex-cli ≥ 0.167** for `--cyber-access-program`. An
   older CLI rejects the argv with exit 2, so the server probes
   `codex exec --help` once per binary (`supports_cyber_access_program`) and
   runs jobs without Daybreak there, with a launch `warning`. The request keeps
   `wanted_cyber_access_program`, so follow-ups regain Daybreak after
   `codex update`. GPT-6.1 Sol needs ≥ 0.159, and GPT-6 Sol and Luna ≥ 0.156:
-  older CLIs don't list them. GPT-6.2 Sol and Astra are listed on 0.167.0
-  through 0.177.4; nothing older was checked. GPT-6.3 Astra is listed on
-  0.177.4 but not 0.175.0 (0.176 was not checked).
+  older CLIs don't list them. GPT-6.2 Sol and Astra are listed from
+  0.167.0; nothing older was checked. GPT-6.3 Astra is listed from 0.177.4 but
+  not on 0.175.0 (0.176 was not checked).
 - **Effort support is per-model.** Luna (5.6 and 6) has no `ultra`. Codex
   does not enforce this itself (6 Luna at `ultra` exits 0), so our up-front
   check is the only guard. Efforts are open-ended strings taken from the
   catalog, never a fixed list here: 6.3 Astra added `persistent`, and it
   worked with no code change. `codex debug models` is the authority, and it
-  is per-account: the access-gated `gpt-daybreak-blue-latest` appears only
-  where it has been approved.
+  is per-account.
 - **Daybreak is an access program, requested per turn.** The catalog's
   `available_access_programs.cyber` lists the programs each model allows on
   this account. `exec` and `exec resume` both take
   `--cyber-access-program daybreak_blue` (marked experimental). It applies to
-  that turn only: a resume without it runs as `standard`. A resume also needs
-  `--model`, or it runs on config.toml's default model rather than the
-  thread's. `-c cyber_access_program=...` is still silently ignored. Never
-  route Daybreak Red automatically: it is a separate, offensive-security
-  approval.
+  that turn only: a resume without it runs as `standard`, unless codex's own
+  `daybreak` setting is on (next item). A resume also needs `--model`, or it
+  runs on config.toml's default model rather than the thread's. There is no
+  `-c cyber_access_program` key. Never route Daybreak Red automatically: it is a
+  separate, offensive-security approval.
+- **Codex's own `daybreak` setting must not reach our jobs.** `/daybreak` in
+  the TUI saves `daybreak = true` to `config.toml`, and a thread started under
+  it keeps it on resume. With it on, codex exits 1 before the turn on a model
+  Daybreak doesn't cover (`gpt-6.2-sol`: "Daybreak is unavailable for model"),
+  and runs a covered one under Daybreak even if the job reports none. So
+  `build_command` passes `-c daybreak=false` whenever it requests no program.
+  Don't replace `--cyber-access-program` with `-c daybreak=true`: the flag names
+  Blue explicitly, and the boolean leaves the choice of program to codex. Nor
+  replace `-c daybreak=false` with `--cyber-access-program standard`: codex
+  sends the flag without checking that the provider and model take a program.
+  The cost is that an organization's managed config, which outranks `-c`, can
+  still turn Daybreak on.
 - **The rollout records the request, not the grant.** Nothing in `--json`
   echoes the program; the rollout's `turn_context.cyber_access_program` is the
   only record, so verification reads it (exec gives only the thread id, so the
   file is found by `sessions/*/*/*/rollout-*-<thread_id>.jsonl` under the
   home codex ran in). A pass therefore proves the request, not the grant.
-  Every refusal seen so far has been a 403, retried, then a failed turn with
-  exit 1. The catalog is not an exact predictor either: on 0.167.0 the
+  Every refusal of the flag seen so far has been a 403, retried, then a failed
+  turn with exit 1. The catalog is not an exact predictor either: on 0.167.0 the
   alternate home's catalog lists only `standard` for `gpt-6-sol`, yet a
   Daybreak request there succeeded. After a CLI upgrade, run a real Daybreak
-  job and confirm its `cyber_access_program` check passes.
+  job and confirm its `cyber_access_program` check passes. Nothing checks a job
+  that requests no program, so also confirm that `gpt-6-sol` with
+  `daybreak = true` in a config file and `-c daybreak=false` records `standard`.
 - **The live catalog outranks `DEPRECATED_MODELS`.** Check it first. A slug the
   account can use must never be blocked by a constant in this repo — that is
   the bug that made `gpt-5.3-codex-spark` unreachable while the CLI listed it.
 - **Bare `gpt-5.6` fails under ChatGPT auth** — full slugs only.
 - **`gpt-5.3-codex` / `gpt-5.2` / `gpt-5.4*` / `gpt-5.3-codex-spark` /
-  `gpt-5.5` are gone**: an HTTP 400, or "not supported when using Codex with a
-  ChatGPT account".
+  `gpt-5.5` / `gpt-daybreak-blue-latest` are gone**: an HTTP 400, or "not
+  supported when using Codex with a ChatGPT account". OpenAI retired
+  `gpt-daybreak-red-latest` too; its error was never seen here.
 - **`--json` emits config warnings as `item.completed` items of type
   `error`** (e.g. "Codex is ignoring N unrecognized configuration settings")
   on successful runs. They are not failures.

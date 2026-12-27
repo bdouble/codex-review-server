@@ -8,7 +8,7 @@ Two things here are easy to get wrong and are handled explicitly:
 
 1. `codex exec` and `codex exec resume` do NOT share a flag set. `resume`
    rejects `--sandbox`, `--color`, and `-C/--cd`. Sandbox on a resume must go
-   through `-c sandbox_mode=...` instead. Re-verified against codex-cli 0.175.0.
+   through `-c sandbox_mode=...` instead. Re-verified against codex-cli 0.180.0.
 
 2. The prompt is fed via stdin (with `-` as the positional) rather than
    interpolated into an argv string. Task text routinely contains backticks and
@@ -219,10 +219,15 @@ def _match_failure(text: str) -> tuple[type[CodexError], str] | None:
         )
 
     if "not supported when using codex with a chatgpt account" in lowered:
+        # A retired slug gets here when a stale catalog still lists it.
+        replacement = next(
+            (f" {hint}" for slug, hint in models.DEPRECATED_MODELS.items()
+             if f"'{slug}'" in lowered), ""
+        )
         return CodexError, (
             "Codex rejected the model. This usually means the slug is "
             "deprecated or unavailable on your plan, or newer than your "
-            "codex CLI (run `codex update`)."
+            f"codex CLI (run `codex update`).{replacement}"
         )
 
     return None
@@ -304,10 +309,17 @@ def build_command(
     if schema_file:
         cmd += ["--output-schema", schema_file]
 
-    # Per turn, on resume too: a resumed turn without it runs as `standard`
-    # even when the thread's earlier turns ran under Daybreak.
+    # Per turn, on resume too: the flag does not carry over from the thread's
+    # earlier turns.
     if cyber_access_program:
         cmd += ["--cyber-access-program", cyber_access_program]
+    else:
+        # `/daybreak` in the interactive CLI saves `daybreak = true` as the
+        # config.toml default, and a thread started under it keeps it on
+        # resume. Left to apply here, it would put jobs under Daybreak that
+        # report none, and codex refuses to start a model that Daybreak does
+        # not cover, our default included.
+        cmd += ["-c", "daybreak=false"]
 
     # Read the prompt from stdin rather than argv.
     cmd.append("-")

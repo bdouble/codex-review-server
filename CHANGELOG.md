@@ -5,6 +5,37 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.1] — 2026-12-27
+
+**The retired Daybreak aliases, and codex-cli 0.180.0 compatibility.** OpenAI
+retired `gpt-daybreak-blue-latest` and `gpt-daybreak-red-latest` on
+2026-12-18. Daybreak access is unchanged, and the server already requested it
+per turn on `gpt-6-sol`. Fresh runs, resumes, `--output-schema` and Daybreak
+Blue (fresh and follow-up, checked in the rollout) were re-verified live on
+0.180.0, which lists the same models as 0.177.4. It adds `--effort` to `exec`
+and `exec resume` and warns on stderr about `-c model_reasoning_effort`, which
+still works.
+
+### Removed
+
+- **Both Daybreak aliases.** The server rejects them up front and names
+  `gpt-6-sol`; codex's own error for the blue one only says the model is not
+  supported. If your `.env` pins `CODEX_MODEL` to one, change it, or every new
+  job that doesn't pass `model` is rejected. To follow up on a job that ran on
+  one, pass `model="gpt-6-sol"`.
+
+### Fixed
+
+- **Codex's own `daybreak` setting no longer reaches jobs.** `/daybreak` in
+  the interactive CLI, which OpenAI's retirement notice recommends, saves
+  `daybreak = true` to `config.toml`. With that set, codex refuses to start any
+  model Daybreak doesn't cover, the default `gpt-6.2-sol` included, and runs
+  `gpt-6-sol` under Daybreak even with `CODEX_PREFER_DAYBREAK=false`. A job
+  that requests no cyber program now passes `-c daybreak=false`.
+- **A retired model that codex itself rejects now comes back with its
+  replacement.** This happens when a stale catalog, such as an old
+  `model_catalog_json`, still lists the model.
+
 ## [2.9.0] — 2026-12-14
 
 **GPT-6.3 Astra, and codex-cli 0.177.4 compatibility.** The flags the server
