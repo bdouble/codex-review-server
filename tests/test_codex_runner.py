@@ -23,11 +23,18 @@ from codex_runner import (
     build_follow_up_prompt,
 )
 
+_REAL_EXEC_HELP = codex_runner._exec_help
+
 
 @pytest.fixture(autouse=True)
 def fake_codex(monkeypatch):
-    """Pin the codex binary so tests do not depend on a local install."""
+    """Pin the codex binary so tests do not depend on a local install.
+
+    Its help is pinned as unreadable, so the stand-in scripts below run once,
+    as the job itself, and not a second time as a probe.
+    """
     monkeypatch.setattr(codex_runner.shutil, "which", lambda _: "/usr/bin/codex")
+    monkeypatch.setattr(codex_runner, "_exec_help", lambda: None)
 
 
 class TestBuildCommand:
@@ -77,10 +84,26 @@ class TestBuildCommand:
         )
         assert "--color" not in cmd
 
-    def test_effort_is_toml_quoted(self):
+    @pytest.mark.parametrize("help_text", [None, "--output-schema <FILE>"])
+    def test_effort_is_toml_quoted_without_the_flag(self, monkeypatch, help_text):
         # -c parses its value as TOML, so a bare word would not be a string.
+        # Every CLI so far takes the key, so unreadable help falls back to it.
+        monkeypatch.setattr(codex_runner, "_exec_help", lambda: help_text)
         cmd = build_command("gpt-5.6-sol", "ultra", "read-only", "/tmp/o.txt")
-        assert 'model_reasoning_effort="ultra"' in cmd
+        assert cmd[cmd.index('model_reasoning_effort="ultra"') - 1] == "-c"
+        assert "--effort" not in cmd
+
+    @pytest.mark.parametrize("thread_id", [None, "abc-123"])
+    def test_effort_uses_the_flag_where_the_cli_has_it(self, monkeypatch, thread_id):
+        # codex-cli 0.180.0 added --effort and deprecated the config key.
+        monkeypatch.setattr(
+            codex_runner, "_exec_help", lambda: "      --effort <LEVEL>\n")
+        cmd = build_command(
+            "gpt-6.3-astra", "persistent", "read-only", "/tmp/o.txt",
+            resume_thread_id=thread_id,
+        )
+        assert cmd[cmd.index("--effort") + 1] == "persistent"
+        assert not any("model_reasoning_effort" in arg for arg in cmd)
 
     def test_schema_file_is_passed_when_given(self):
         cmd = build_command(
@@ -161,7 +184,7 @@ class TestFindRollout:
         assert codex_runner.find_rollout("t-abc", home) is None
         assert codex_runner.find_rollout(None, home) is None
 
-    def test_run_codex_reports_it_only_for_a_cyber_program(
+    def test_run_codex_reports_it_with_or_without_a_cyber_program(
         self, codex_home, tmp_path, monkeypatch
     ):
         rollout = codex_home / "rollout-2026-11-08T08-15-48-t-abc.jsonl"
@@ -185,7 +208,7 @@ class TestFindRollout:
             )
 
         assert run("daybreak_blue")["rollout_path"] == str(rollout)
-        assert run(None)["rollout_path"] is None
+        assert run(None)["rollout_path"] == str(rollout)
 
     def test_looked_up_in_the_home_codex_ran_under(self, tmp_path, monkeypatch):
         # CODEX_HOME_DIR is live-reloaded. Switching it while a Daybreak job
@@ -221,8 +244,9 @@ class TestFindRollout:
 
 class TestCyberFlagSupport:
     @pytest.fixture(autouse=True)
-    def fresh_cache(self, monkeypatch):
-        monkeypatch.setattr(codex_runner, "_cyber_flag_support", {})
+    def real_help(self, fake_codex, monkeypatch):
+        monkeypatch.setattr(codex_runner, "_exec_help", _REAL_EXEC_HELP)
+        monkeypatch.setattr(codex_runner, "_exec_help_cache", {})
 
     def _cli(self, tmp_path, monkeypatch, help_text, exit_code=0):
         script = tmp_path / "codex"
@@ -238,9 +262,21 @@ class TestCyberFlagSupport:
         self._cli(tmp_path, monkeypatch, "--cyber-access-program <PROGRAM>")
         assert codex_runner.supports_cyber_access_program() is True
 
-    def test_a_pre_0167_cli_does_not(self, tmp_path, monkeypatch):
+    def test_a_cli_without_the_flag_does_not(self, tmp_path, monkeypatch):
         self._cli(tmp_path, monkeypatch, "--output-schema <FILE>")
         assert codex_runner.supports_cyber_access_program() is False
+
+    def test_help_is_read_without_colour(self, tmp_path, monkeypatch):
+        # CLICOLOR_FORCE makes codex colour its help even when piped, which
+        # splits "--effort <LEVEL>" with escape codes. NO_COLOR outranks it.
+        script = tmp_path / "codex"
+        script.write_text(
+            '#!/bin/bash\n[ -n "$NO_COLOR" ] && echo "--effort <LEVEL>"'
+            " || printf '\\033[1m--effort\\033[0m <LEVEL>\\n'\n")
+        script.chmod(0o755)
+        monkeypatch.setattr(codex_runner, "find_codex_binary", lambda: str(script))
+        monkeypatch.delenv("NO_COLOR", raising=False)
+        assert codex_runner._effort_args("high") == ["--effort", "high"]
 
     def test_unreadable_help_assumes_support(self, tmp_path, monkeypatch):
         # Codex is broken either way; the job's own failure explains why.

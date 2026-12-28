@@ -174,6 +174,7 @@ def run(job_id: str) -> None:
             codex_token=jobs.process_start_token(codex_pid),
         )
 
+    started = time.time()
     try:
         result = run_codex(
             project_dir=project_dir,
@@ -232,6 +233,7 @@ def run(job_id: str) -> None:
                 "verify_timeout") or verify.DEFAULT_VERIFY_TIMEOUT,
             cyber_access_program=program,
             rollout_path=result.get("rollout_path"),
+            since=started,
         )
     except Exception as exc:  # noqa: BLE001
         verification = {

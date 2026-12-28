@@ -4,8 +4,8 @@ Codex saying "done" is a claim, not a result. Both of the reference
 implementations for this pattern either trust the model's self-report or
 mandate verification in prose and never enforce it. This module checks the
 claim against the repository: what git says actually changed, and whether the
-project's own test command still passes. For a Daybreak job it also checks,
-from codex's own rollout, that codex really sent the cyber program.
+project's own test command still passes. It also checks, from codex's own
+rollout, that the job ran under the cyber program it requested, or none.
 
 Every check is grounded in observable state, never in Codex's narration.
 """
@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import subprocess
+from datetime import datetime
 from pathlib import Path
 
 from config import subprocess_env
@@ -314,20 +315,38 @@ def run_verify_command(command: str, project_dir: str,
     }
 
 
-def applied_cyber_program(rollout_path: str | None) -> str | None:
-    """The cyber program codex recorded for the thread's latest turn.
+def _logged_before(entry: dict, since: float | None) -> bool:
+    """Whether a rollout entry is older than `since` (epoch seconds)."""
+    if since is None:
+        return False
+    try:
+        stamp = entry["timestamp"].replace("Z", "+00:00")
+        return datetime.fromisoformat(stamp).timestamp() < since
+    except (KeyError, AttributeError, ValueError):
+        return False
+
+
+def applied_cyber_program(
+    rollout_path: str | None, since: float | None = None
+) -> str | None:
+    """The cyber program codex recorded for this job's latest turn.
+
+    A resumed thread appends to one rollout, so turns logged before `since`,
+    when the job started, belong to earlier jobs. A job that timed out before
+    its own turn was logged must not be judged on one of those.
 
     Read from the rollout's `turn_context` entries, the one place codex writes
     down what it actually sent: exec's event stream never echoes a turn's
     program back. It records the request, not the backend's verdict, so a pass
     means Daybreak was requested. Every refusal seen so far has been a 403 that
-    fails the turn. Raises OSError if the rollout cannot be read, and returns
-    None when no turn recorded a program.
+    fails the turn. Raises OSError if the rollout cannot be read or holds no
+    turn of this job's, and returns None when its turn recorded no program.
     """
     if not rollout_path:
         raise OSError("codex's rollout for this thread was not found")
-    applied = None
-    with open(rollout_path) as handle:
+    turn = None
+    # The rollout holds whatever the turn's tools printed, so tolerate bad bytes.
+    with open(rollout_path, encoding="utf-8", errors="replace") as handle:
         for line in handle:
             if '"turn_context"' not in line:
                 continue
@@ -335,12 +354,20 @@ def applied_cyber_program(rollout_path: str | None) -> str | None:
                 entry = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            if entry.get("type") == "turn_context":
-                applied = (entry.get("payload") or {}).get("cyber_access_program")
-    return applied
+            if (
+                isinstance(entry, dict)
+                and entry.get("type") == "turn_context"
+                and not _logged_before(entry, since)
+            ):
+                turn = entry.get("payload")
+    if not isinstance(turn, dict):
+        raise OSError("codex logged no turn for this job")
+    return turn.get("cyber_access_program")
 
 
-def _cyber_program_check(expected: str, rollout_path: str | None) -> dict:
+def _cyber_program_check(
+    expected: str, rollout_path: str | None, since: float | None
+) -> dict:
     """Confirm the requested program was sent, rather than trusting it was.
 
     `--cyber-access-program` is experimental. A CLI that ignored it, as exec
@@ -348,7 +375,7 @@ def _cyber_program_check(expected: str, rollout_path: str | None) -> dict:
     Daybreak and still succeed, and nothing else would notice.
     """
     try:
-        applied = applied_cyber_program(rollout_path)
+        applied = applied_cyber_program(rollout_path, since)
     except OSError as exc:
         return {
             "name": "cyber_access_program",
@@ -373,6 +400,33 @@ def _cyber_program_check(expected: str, rollout_path: str | None) -> dict:
     }
 
 
+def _unrequested_program_check(
+    rollout_path: str | None, since: float | None
+) -> dict | None:
+    """Warn when codex sent a cyber program for a job that requested none.
+
+    The runner turns codex's own `daybreak` setting off for these jobs, but a
+    legacy `managed_config.toml` outranks that. A warning rather than a failure,
+    because the work itself is sound. A missing rollout, or one that records no
+    program, says nothing either way, so there is nothing to report.
+    """
+    try:
+        applied = applied_cyber_program(rollout_path, since)
+    except OSError:
+        return None
+    if applied in (None, "standard"):
+        return None
+    return {
+        "name": "cyber_access_program",
+        "status": "warn",
+        "detail": (
+            f"This job requested no cyber program, but codex's rollout records "
+            f"that it sent {applied}. A legacy managed_config.toml can force "
+            f"that."
+        ),
+    }
+
+
 def verify(
     project_dir: str,
     before: dict,
@@ -381,6 +435,7 @@ def verify(
     verify_timeout: int = DEFAULT_VERIFY_TIMEOUT,
     cyber_access_program: str | None = None,
     rollout_path: str | None = None,
+    since: float | None = None,
 ) -> dict:
     """Compare post-task repository state against the pre-task snapshot.
 
@@ -390,6 +445,13 @@ def verify(
     since some write-mode tasks legitimately conclude no change is needed.
     """
     checks = []
+
+    # Read before the slower git checks. Codex lets one process at a time write
+    # a thread, but once it exits another follow-up can log a turn there.
+    if cyber_access_program:
+        cyber_check = _cyber_program_check(cyber_access_program, rollout_path, since)
+    else:
+        cyber_check = _unrequested_program_check(rollout_path, since)
 
     if not before.get("is_repo"):
         checks.append({
@@ -487,8 +549,8 @@ def verify(
                     "detail": "No files changed, as expected for a read-only task.",
                 })
 
-    if cyber_access_program:
-        checks.append(_cyber_program_check(cyber_access_program, rollout_path))
+    if cyber_check:
+        checks.append(cyber_check)
 
     if verify_command:
         outcome = run_verify_command(verify_command, project_dir, verify_timeout)

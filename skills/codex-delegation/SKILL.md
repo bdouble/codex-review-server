@@ -51,15 +51,17 @@ model the live catalog offers it for under the Daybreak Blue cyber program:
 `gpt-6-sol`, as the table says, and leave other work on `gpt-6.2-sol`:
 Daybreak only changes how the model handles security work. A model whose
 `cyber_access_programs` in `codex_models` lists only `standard` gets no
-Daybreak here: on it, Daybreak needs Daybreak Red approval.
+Daybreak.
 
 The launch response's `cyber_access_program` says whether Daybreak was
-requested. `null` on a `gpt-6-sol` job means it runs with standard
-safeguards: the account isn't approved, the live catalog couldn't be read,
-`CODEX_PREFER_DAYBREAK=false`, or the codex CLI is older than 0.167 (the
+requested. `null` on a `gpt-6-sol` job means the server requested none, for
+standard safeguards: the account isn't approved, the live catalog couldn't be
+read, `CODEX_PREFER_DAYBREAK=false`, or the codex CLI is older than 0.161 (the
 response then carries a `warning`). Tell the user rather than implying otherwise. A
 finished Daybreak job's `verification` includes a `cyber_access_program`
-check, read from codex's own record of the turn.
+check, read from codex's own record of the turn. On any other job, that check
+appears only as a `warn`: codex sent a Daybreak program the job didn't request.
+Tell the user that too.
 
 Constraints that are enforced, not advisory:
 

@@ -24,6 +24,7 @@ grounded in the repository rather than in Codex's own account of its work:
 | `files_changed: warn` | Write task changed nothing per git | Codex may be claiming work it didn't do — check `git diff` |
 | `read_only_respected: fail` | A read-only task mutated files | Surface it; something is wrong |
 | `git_tracking: skip` | Not a git repo | File claims are unverifiable — say so |
+| `cyber_access_program: fail` or `warn` | Codex didn't send the Daybreak program the job requested (`fail`), or sent one it didn't request (`warn`) | Tell the user which, even when `verified` is true |
 
 **Then reconcile.** If Codex says it changed something, confirm against
 `verification.git.files_changed` and, when it matters, read the diff yourself.

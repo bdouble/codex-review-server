@@ -537,12 +537,12 @@ class TestDaybreakProgram:
         assert models.daybreak_program("gpt-6-sol") is None
 
     def test_any_model_the_catalog_offers_it_for_gets_it(self, monkeypatch):
-        # exec can request it per turn since codex-cli 0.167, so no model is
-        # held back; the catalog alone decides.
+        # exec can request it per turn, so no model is held back; the catalog
+        # alone decides.
         _stub_codex(monkeypatch, json.dumps(SAMPLE_DAYBREAK_ACCOUNT))
         assert models.daybreak_program("gpt-6-luna") == "daybreak_blue"
 
-    def test_none_where_the_model_needs_daybreak_red(self, monkeypatch):
+    def test_none_where_the_model_offers_no_daybreak(self, monkeypatch):
         _stub_codex(monkeypatch, json.dumps(SAMPLE_DAYBREAK_ACCOUNT))
         assert models.daybreak_program("gpt-6.1-sol") is None
         assert models.daybreak_program("gpt-6.2-sol") is None

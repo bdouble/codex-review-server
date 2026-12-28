@@ -1,6 +1,6 @@
 {
   "name": "codex-delegate",
-  "version": "2.9.1",
+  "version": "2.10.0",
   "description": "Delegate any engineering, research, or writing task to OpenAI's Codex CLI from Claude Code. Background jobs, a live per-account model catalog (GPT-6.3 Astra, GPT-6.2 Sol/Astra, GPT-6.1 Terra, GPT-6 Sol/Luna, GPT-5.6), Daybreak Blue where the account has it, session resume, structured output, and git-grounded verification of what Codex actually did.",
   "author": {
     "name": "Brian Benitez",

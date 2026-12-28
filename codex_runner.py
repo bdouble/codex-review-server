@@ -65,34 +65,54 @@ def build_env() -> dict:
 
 
 # Keyed by (binary path, mtime), so `codex update` is noticed without a restart.
-_cyber_flag_support: dict = {}
+_exec_help_cache: dict = {}
 
 
-def supports_cyber_access_program() -> bool:
-    """Whether this codex CLI can request a cyber program (codex-cli 0.167+).
-
-    An older CLI rejects `--cyber-access-program` with exit 2 before any turn
-    starts, so the server must not pass it there. Read from `codex exec
-    --help`. When the help cannot be read, assume support: codex is then
-    broken either way, and the job's own failure says why.
-    """
+def _exec_help() -> str | None:
+    """`codex exec --help`, which says what this CLI's flags are, or None if it
+    cannot be read."""
     codex_bin = find_codex_binary()
     try:
         key = (codex_bin, os.stat(codex_bin).st_mtime)
     except OSError:
         key = (codex_bin, None)
-    if key not in _cyber_flag_support:
+    if key not in _exec_help_cache:
         try:
             result = subprocess.run(
                 [codex_bin, "exec", "--help"], capture_output=True, text=True,
-                timeout=30, env=build_env(), stdin=subprocess.DEVNULL,
+                # Colour codes, which CLICOLOR_FORCE turns on, would split flags.
+                timeout=30, env={**build_env(), "NO_COLOR": "1"},
+                stdin=subprocess.DEVNULL,
             )
-            supported = (result.returncode != 0
-                         or "--cyber-access-program" in result.stdout)
+            help_text = result.stdout if result.returncode == 0 else None
         except (subprocess.TimeoutExpired, OSError):
-            supported = True
-        _cyber_flag_support[key] = supported
-    return _cyber_flag_support[key]
+            help_text = None
+        _exec_help_cache[key] = help_text
+    return _exec_help_cache[key]
+
+
+def supports_cyber_access_program() -> bool:
+    """Whether this codex CLI can request a cyber program (codex-cli 0.161+).
+
+    An older CLI rejects `--cyber-access-program` with exit 2 before any turn
+    starts, so the server must not pass it there. When the help cannot be read,
+    assume support: codex is then broken either way, and the job's own failure
+    says why.
+    """
+    help_text = _exec_help()
+    return help_text is None or "--cyber-access-program" in help_text
+
+
+def _effort_args(effort: str) -> list[str]:
+    """`--effort` where this codex CLI has it (0.180+), else the config key.
+
+    0.180 deprecates passing the key with `-c`, and older CLIs reject the flag.
+    When the help cannot be read, use the key, which every CLI so far takes.
+    """
+    # With the "<", because 0.180's help also mentions --effort in prose.
+    if "--effort <" in (_exec_help() or ""):
+        return ["--effort", effort]
+    return ["-c", f'model_reasoning_effort="{effort}"']
 
 
 def _reset_hint(text: str) -> str:
@@ -190,21 +210,21 @@ def _match_failure(text: str) -> tuple[type[CodexError], str] | None:
             "Fix: run `codex login` to re-authenticate with your ChatGPT account."
         )
 
-    # A CLI older than 0.167 has no --cyber-access-program and rejects the
+    # A CLI older than 0.161 has no --cyber-access-program and rejects the
     # argv outright (exit 2), before any turn starts. The server checks for
     # the flag before passing it, so this is reached only if the CLI was
     # downgraded between launch and run.
     if "unexpected argument '--cyber-access-program'" in lowered:
         return CodexError, (
             "This codex CLI cannot request Daybreak: --cyber-access-program "
-            "needs codex-cli 0.167 or newer. Run `codex update`; until then, "
+            "needs codex-cli 0.161 or newer. Run `codex update`; until then, "
             "new jobs and follow-ups run without Daybreak."
         )
 
     # The backend's two refusals of a requested cyber program (codex-cli
     # 0.159.2, unchanged in 0.167.0): the account is not approved for it, or
-    # the model needs a higher tier (Daybreak Red; its catalog entry then
-    # lists only `standard`).
+    # the model does not offer it (its catalog entry then lists only
+    # `standard`).
     if (
         "cyber access program is not authorized" in lowered
         or re.search(r"daybreak isn.t available for this model", lowered)
@@ -302,7 +322,7 @@ def build_command(
         cmd += ["--color", "never"]
 
     cmd += ["--model", model]
-    cmd += ["-c", f'model_reasoning_effort="{effort}"']
+    cmd += _effort_args(effort)
     cmd += ["--skip-git-repo-check", "--json"]
     cmd += ["-o", output_file]
 
@@ -514,9 +534,8 @@ def run_codex(
     Returns {thread_id, usage, output, structured_output, timed_out, exit_code,
     rollout_path}. Raises the typed Codex errors on a recognized failure.
 
-    rollout_path is the thread's on-disk record, located only when a cyber
-    program was requested, so the caller can confirm from codex's own log that
-    it was sent. Otherwise None.
+    rollout_path is the thread's on-disk record, or None if there is none. The
+    caller reads from it which cyber program codex sent.
 
     on_spawn(pid) is called as soon as codex starts, so the caller can record
     the pid and reap it later if this process dies without cleaning up.
@@ -574,10 +593,7 @@ def run_codex(
 
     result = finish_run(state, proc.returncode, output_file, stderr_file,
                         schema_file, timeout)
-    result["rollout_path"] = (
-        find_rollout(state["thread_id"], env["CODEX_HOME"])
-        if cyber_access_program else None
-    )
+    result["rollout_path"] = find_rollout(state["thread_id"], env["CODEX_HOME"])
     return result
 
 

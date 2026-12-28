@@ -3,6 +3,7 @@
 import json
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -374,8 +375,101 @@ class TestCyberAccessProgramCheck:
         assert check["status"] == "skip"
         assert report["verified"] is None
 
-    def test_absent_for_jobs_without_a_program(self, repo):
+    def _checks_without_a_program(self, repo, rollout_path):
         before = verify.snapshot(str(repo))
-        report = verify.verify(str(repo), before, write=False)
-        assert all(c["name"] != "cyber_access_program" for c in report["checks"])
+        report = verify.verify(str(repo), before, write=False,
+                               rollout_path=rollout_path)
+        return report, [c for c in report["checks"]
+                        if c["name"] == "cyber_access_program"]
+
+    def test_an_unrequested_program_is_a_warning(self, repo, tmp_path):
+        # A managed codex config outranks the runner's daybreak=false. The work
+        # is sound, so the job is not failed, but it must not go unnoticed.
+        report, checks = self._checks_without_a_program(
+            repo, self._rollout(tmp_path, "daybreak_blue"))
+        assert [c["status"] for c in checks] == ["warn"]
+        assert "daybreak_blue" in report["warnings"][0]
+        assert report["verified"] is True
+
+    @pytest.mark.parametrize("program", ["standard", None])
+    def test_nothing_to_report_without_an_unrequested_program(
+        self, repo, tmp_path, program
+    ):
+        report, checks = self._checks_without_a_program(
+            repo, self._rollout(tmp_path, program))
+        assert checks == []
+        assert report["verified"] is True
+
+    @pytest.mark.parametrize("missing", [None, "missing.jsonl"])
+    def test_a_missing_rollout_leaves_a_plain_job_verified(
+        self, repo, tmp_path, missing
+    ):
+        path = str(tmp_path / missing) if missing else None
+        report, checks = self._checks_without_a_program(repo, path)
+        assert checks == []
+        assert report["verified"] is True
+
+    @pytest.mark.parametrize("requested, status", [(None, None), ("daybreak_blue", "skip")])
+    def test_an_earlier_jobs_turn_is_not_this_jobs(
+        self, repo, tmp_path, requested, status
+    ):
+        # A follow-up can time out before its own turn is logged, leaving an
+        # earlier job's turn as the last one in the thread's rollout.
+        path = tmp_path / "rollout.jsonl"
+        path.write_text(json.dumps({
+            "timestamp": "2026-12-27T21:52:01.655Z", "type": "turn_context",
+            "payload": {"cyber_access_program": "daybreak_blue"}}) + "\n")
+        logged_at = datetime(2026, 12, 27, 21, 52, 1, tzinfo=timezone.utc).timestamp()
+
+        def statuses(since):
+            report = verify.verify(
+                str(repo), verify.snapshot(str(repo)), write=False,
+                cyber_access_program=requested, rollout_path=str(path), since=since)
+            return [c["status"] for c in report["checks"]
+                    if c["name"] == "cyber_access_program"]
+
+        assert statuses(logged_at + 60) == ([status] if status else [])
+        assert statuses(logged_at) == (["pass"] if requested else ["warn"])
+
+    def test_the_rollout_is_read_before_the_git_checks(
+        self, repo, tmp_path, monkeypatch
+    ):
+        # Once codex exits, another follow-up can resume the thread and log its
+        # own turn while git is still being inspected.
+        path = self._rollout(tmp_path, "standard")
+        before = verify.snapshot(str(repo))
+        real_git = verify._git
+
+        def slow_git(args, cwd):
+            self._rollout(tmp_path, "standard", "daybreak_blue")
+            return real_git(args, cwd)
+
+        monkeypatch.setattr(verify, "_git", slow_git)
+        report = verify.verify(str(repo), before, write=False, rollout_path=path)
+        assert report["warnings"] == []
+
+    @pytest.mark.parametrize("line", [
+        '["turn_context"]',
+        '{"type": "turn_context", "payload": "daybreak_blue"}',
+        '{"type": "turn_context"}',
+    ])
+    def test_an_unexpected_record_does_not_break_verification(
+        self, repo, tmp_path, line
+    ):
+        path = tmp_path / "rollout.jsonl"
+        path.write_text(line + "\n")
+        report, checks = self._checks_without_a_program(repo, str(path))
+        assert checks == []
+        assert report["verified"] is True
+        _, check = self._check(repo, str(path))
+        assert check["status"] == "skip"
+
+    def test_undecodable_bytes_do_not_break_verification(self, repo, tmp_path):
+        # Every job's rollout is read now, so one bad byte must not cost a
+        # plain job its whole verification.
+        path = tmp_path / "rollout.jsonl"
+        path.write_bytes(b'{"type": "event_msg", "payload": "\xff"}\n')
+        report, checks = self._checks_without_a_program(repo, str(path))
+        assert checks == []
+        assert report["verified"] is True
 
